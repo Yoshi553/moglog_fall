@@ -311,27 +311,11 @@
   line-height: 1.55;
   color: #000000;
 }
-/* 本文は通常2行までにして、あふれた分は「…」で省略する */
+
 .photo-comment {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-/* 「全文を読む」を押して expanded が付いたときは、制限を外して全文を表示する */
-.photo-comment.expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-}
-/* 「全文を読む／閉じる」の文字ボタン */
-.read-more {
-  border: 0;
-  background: transparent;
-  padding: 2px 0;
-  color: var(--orange-deep);
-  font-size: 10px;
+  display:block;
+  overflow: visible;
+  text-align: left;
 }
 
 /* ───────────────────────────────────────────────────────────

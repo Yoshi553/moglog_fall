@@ -127,19 +127,7 @@ function PostCard({
       {/* ── 本文: アイコンと名前の下、写真の上 ── */}
       {activeAction === "photo" && (
         <div className="post-caption">
-          <p
-            className={expanded ? "photo-comment expanded" : "photo-comment"}
-          >
-            {post.comment}
-          </p>
-          {post.comment && post.comment.length > 45 && (
-            <button
-              className="read-more"
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? "閉じる" : "全文を読む"}
-            </button>
-          )}
+          <p className="photo-comment">{post.comment}</p>
         </div>
       )}
 
@@ -443,9 +431,15 @@ export default function Home({
                     <button
                       className="notification-item"
                       type="button"
-                      key={notification.commentId || `${notification.postId}-${index}`}
+                      key={
+                        notification.commentId ||
+                        `${notification.postId}-${index}`
+                      }
                       onClick={() =>
-                        scrollToPost(notification.postId, notification.commentId)
+                        scrollToPost(
+                          notification.postId,
+                          notification.commentId,
+                        )
                       }
                     >
                       <span>
