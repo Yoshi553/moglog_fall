@@ -116,6 +116,25 @@ function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
         <Stars value={post.rating} />
       </div>
 
+      {/* ── 本文: アイコンと名前の下、写真の上 ── */}
+      {activeAction === "photo" && (
+        <div className="post-caption">
+          <p
+            className={expanded ? "photo-comment expanded" : "photo-comment"}
+          >
+            {post.comment}
+          </p>
+          {post.comment && post.comment.length > 45 && (
+            <button
+              className="read-more"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "閉じる" : "全文を読む"}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ── 写真 ── */}
       <div className="post-photo">
         <img src={post.image} alt={post.location || "投稿写真"} />
@@ -158,25 +177,6 @@ function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
 
       {/* ── 下部: activeAction に応じて、本文・コメント・地図のどれかを表示する ── */}
       <div className="post-detail">
-        {/* 本文。通常は2行までで省略し、45文字を超えるときだけ「全文を読む」を出す */}
-        {activeAction === "photo" && (
-          <>
-            <p
-              className={expanded ? "photo-comment expanded" : "photo-comment"}
-            >
-              {post.comment}
-            </p>
-            {post.comment && post.comment.length > 45 && (
-              <button
-                className="read-more"
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? "閉じる" : "全文を読む"}
-              </button>
-            )}
-          </>
-        )}
-
         {/* コメント欄。自分のコメントは右（mine）、他の人のコメントは左（other） */}
         {activeAction === "comment" && (
           <div className="comments-panel">
