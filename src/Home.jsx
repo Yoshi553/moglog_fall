@@ -297,6 +297,16 @@ export default function Home({
     });
   };
 
+  const markCommentAsRead = (commentId) => {
+    if (!commentId) return;
+    setReadCommentIds((current) => {
+      if (current.has(commentId)) return current;
+      const next = new Set(current);
+      next.add(commentId);
+      return next;
+    });
+  };
+
   // 「人」の選択肢: 投稿に出てくる表示名を重複なしで並べる（先頭は「すべての人」）
   // posts が変わったときだけ作り直す（useMemo）
   const people = useMemo(
@@ -348,7 +358,11 @@ export default function Home({
   const notifications = useMemo(
     () =>
       posts
-        .filter((post) => post.userId === accountId)
+        .filter(
+          (post) =>
+            post.userId === accountId ||
+            post.comments.some((item) => item.userId === accountId),
+        )
         .flatMap((post) =>
           post.comments
             .filter((item) => item.userId !== accountId)
@@ -379,8 +393,8 @@ export default function Home({
     });
   };
 
-  const scrollToPost = (postId) => {
-    markPostCommentsAsRead(postId);
+  const scrollToPost = (postId, commentId) => {
+    markCommentAsRead(commentId);
     setRatingFilter("all");
     setPeopleFilter("all");
     setLocationFilter("all");
@@ -429,8 +443,10 @@ export default function Home({
                     <button
                       className="notification-item"
                       type="button"
-                      key={`${notification.postId}-${index}`}
-                      onClick={() => scrollToPost(notification.postId)}
+                      key={notification.commentId || `${notification.postId}-${index}`}
+                      onClick={() =>
+                        scrollToPost(notification.postId, notification.commentId)
+                      }
                     >
                       <span>
                         {notification.commenterName}からコメントされました！
