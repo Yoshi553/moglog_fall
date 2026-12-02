@@ -127,12 +127,11 @@ function PostCard({
       <hr className="post-divider" />
 
       {/* ── 本文: アイコンと名前の下、写真の上 ── */}
-      {activeAction === "photo" && (
+   
         <div className="post-caption">
           <p className="photo-comment">{post.comment}</p>
         </div>
-      )}
-      
+    
 
       {/* ── 写真 ── */}
       <div className="post-photo">
@@ -140,7 +139,7 @@ function PostCard({
         <img src={post.image} alt={post.location || "投稿写真"} />
       </div>
 
-      
+      <hr className="post-divider" />
 
       {/* ── アクションバー: 💬 コメント / 📍 地図 / 📁 保存 ── */}
       <div className="post-actions">
