@@ -206,6 +206,18 @@
  * 4. 写真
  * ─────────────────────────────────────────────────────────── */
 
+/* 投稿者の下、写真の上に本文を表示する */
+.post-caption {
+  min-height: 62px;
+  padding: 7px 8px 9px;
+}
+.post-caption p {
+  margin: 3px 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #000000;
+}
+
 /* 写真の枠: カード幅いっぱいに広げる。読み込み中は薄い灰色の背景が見える */
 .post-photo {
   width: 100%;
