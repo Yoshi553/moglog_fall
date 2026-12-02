@@ -208,12 +208,11 @@
 
 /* 投稿者の下、写真の上に本文を表示する */
 .post-caption {
-  min-height: 62px;
-  padding: 7px 8px 9px;
+  padding: 8px 10px;
 }
 .post-caption p {
   margin: 3px 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.55;
   color: #000000;
 }
@@ -301,16 +300,6 @@
  *    アクションバーの下のエリア。普通は投稿のコメント本文を表示し、
  *    💬や📍を押すと、コメント欄や地図に切り替わる。
  * ─────────────────────────────────────────────────────────── */
-.post-detail {
-  min-height: 62px;
-  padding: 7px 8px 9px;
-}
-.post-detail p {
-  margin: 3px 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: #000000;
-}
 
 .photo-comment {
   display:block;
