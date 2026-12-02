@@ -97,8 +97,8 @@ function PostCard({
   accountName,
   onCommentsOpened,
 }) {
-  console.log("投稿データ:", post);
-  console.log("投稿日:", post.created_at);
+  // console.log("投稿データ:", post);
+  // console.log("投稿日:", post.created_at);
   const [expanded, setExpanded] = useState(false); // 本文を全文表示しているか
   const [activeAction, setActiveAction] = useState("photo"); // 今の表示（上の説明）
   const [comment, setComment] = useState(""); // 入力中のコメント
