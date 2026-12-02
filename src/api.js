@@ -81,6 +81,8 @@ const toPost = (row, savedIds) => {
     location: row.shop_name || "場所未設定",
     city: row.city || "",
     comment: row.comment || "",
+
+    createdAt: row.created_at,  
     // コメントを古い順に並べ替えて、{名前, 本文} の形に変換する
     comments: [...(row.comments || [])]
       .sort((x, y) => new Date(x.created_at) - new Date(y.created_at))

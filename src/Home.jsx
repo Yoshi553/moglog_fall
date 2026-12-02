@@ -97,6 +97,8 @@ function PostCard({
   accountName,
   onCommentsOpened,
 }) {
+  console.log("投稿データ:", post);
+  console.log("投稿日:", post.created_at);
   const [expanded, setExpanded] = useState(false); // 本文を全文表示しているか
   const [activeAction, setActiveAction] = useState("photo"); // 今の表示（上の説明）
   const [comment, setComment] = useState(""); // 入力中のコメント
@@ -112,26 +114,36 @@ function PostCard({
     setComment("");
   };
 
+  const rawDate = post.createdAt ?? post.created_at;
+  const parsedDate = rawDate ? new Date(rawDate) : null;
+  const dateLabel =
+    parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toLocaleDateString("ja-JP")
+      : "";
+
   return (
     <article className="post-card" id={`post-${post.id}`}>
-      {/* ── 上部: 投稿者（アイコンと名前）と星評価 ── */}
       <div className="post-author">
-        {/* 名前を押すと、投稿者のプロフィールのモーダルが開く */}
+        {/* 投稿者 */}
         <button className="author-button" onClick={() => onProfile(post)}>
           <span className="avatar">{post.avatar}</span>
           <b>{post.name}</b>
         </button>
+
+        {/* 投稿日 */}
+        <span className="post-date">{dateLabel}</span>
+
+        {/* 星評価 */}
         <Stars value={post.rating} />
       </div>
 
       <hr className="post-divider" />
 
       {/* ── 本文: アイコンと名前の下、写真の上 ── */}
-   
-        <div className="post-caption">
-          <p className="photo-comment">{post.comment}</p>
-        </div>
-    
+
+      <div className="post-caption">
+        <p className="photo-comment">{post.comment}</p>
+      </div>
 
       {/* ── 写真 ── */}
       <div className="post-photo">

@@ -165,6 +165,7 @@
   justify-content: space-between;
   padding: 7px 20px;
 }
+
 /* 投稿者のアイコンと名前。押すとプロフィールのモーダルが開く */
 .author-button {
   border: 0;
@@ -193,6 +194,12 @@
   color: #66818a;
   font-weight: 900;
 }
+
+.post-date {
+  font-size: 12px;
+  color: #888;
+}
+
 /* 星評価（⭐️ 4.5）: オレンジ系の文字で、折り返さず1行に収める */
 .stars {
   color: #f5a44f;
