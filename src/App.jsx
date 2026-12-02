@@ -799,10 +799,36 @@ function App() {
 
   // ログインしたとき（ユーザーが切り替わったとき）に、投稿と人数を読み込む
   useEffect(() => {
-    if (account) {
-      loadPosts();
-      loadCounts();
-    }
+    if (!account) return;
+
+    const refreshPosts = async () => {
+      try {
+        setPosts(await fetchPosts());
+      } catch (e) {
+        console.log("load posts error:", e.message);
+      }
+    };
+
+    refreshPosts();
+    loadCounts();
+
+    // コメントが追加されたら、すぐに投稿一覧を再取得して通知へ反映する
+    const commentsChannel = supabase
+      .channel(`comments-${account.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "comments" },
+        refreshPosts,
+      )
+      .subscribe();
+
+    // Realtimeが使えない環境でも通知が更新されるよう、短い間隔で再取得する
+    const pollTimer = window.setInterval(refreshPosts, 5000);
+
+    return () => {
+      window.clearInterval(pollTimer);
+      supabase.removeChannel(commentsChannel);
+    };
   }, [account?.userId]);
 
   // ログインまたは登録に成功したときの処理
@@ -895,10 +921,17 @@ function App() {
     setPosts((old) =>
       old.map((p) =>
         p.id === id
-          ? { ...p, comments: [...p.comments, { name: account.name, text }] }
+          ? {
+              ...p,
+              comments: [
+                ...p.comments,
+                { name: account.name, text, createdAt: new Date().toISOString() },
+              ],
+            }
           : p,
       ),
     );
+    await loadPosts();
   };
 
   // 投稿者のプロフィールモーダルを開く
@@ -979,6 +1012,7 @@ function App() {
           onMap={setMapPost}
           onCreate={() => setScreen("create")}
           accountName={account?.name}
+          accountId={account?.id}
         />
       ) : (
         <MyPage

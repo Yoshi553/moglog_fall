@@ -85,8 +85,11 @@ const toPost = (row, savedIds) => {
     comments: [...(row.comments || [])]
       .sort((x, y) => new Date(x.created_at) - new Date(y.created_at))
       .map((c) => ({
+        id: c.id,
+        userId: c.user_id,
         name: c.commenter?.display_name || "ユーザー",
         text: c.body,
+        createdAt: c.created_at,
       })),
     // 自分が保存した投稿かどうか
     saved: savedIds.has(row.id),
@@ -120,7 +123,7 @@ export async function fetchPosts() {
     .select(
       `id, user_id, image_path, shop_name, city, latitude, longitude, rating, comment, created_at,
        author:profiles!user_id(display_name, favorite_foods, spicy_pref, sweet_pref, strength_pref),
-       comments(id, body, created_at, commenter:profiles!user_id(display_name))`,
+       comments(id, user_id, body, created_at, commenter:profiles!user_id(display_name))`,
     )
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -366,4 +369,43 @@ export async function fetchCounts() {
     .single();
   if (error) throw error;
   return { following: data.following_count, followers: data.follower_count };
+}
+
+
+// 通知一覧を取得する
+export async function fetchNotifications() {
+  const me = await getMe();
+
+  if (!me) return [];
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("*")
+    .eq("user_id", me.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("通知取得エラー:", error);
+    return [];
+  }
+
+  return data;
+}
+
+
+// 通知を既読にする
+export async function markNotificationRead(notificationId) {
+  const me = await getMe();
+
+  if (!me) return;
+
+  const { error } = await supabase
+    .from("notifications")
+    .update({ read: true })
+    .eq("id", notificationId)
+    .eq("user_id", me.id);
+
+  if (error) {
+    console.error("通知の既読更新エラー:", error);
+  }
 }
