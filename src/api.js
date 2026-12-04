@@ -63,45 +63,62 @@ const getMe = async () => {
 //   row      … fetchPosts で取得した posts の1行（投稿者・コメントも入っている）
 //   savedIds … 自分が保存済みの投稿IDの集合（保存ボタンの状態表示に使う）
 const toPost = (row, savedIds) => {
-  // 投稿者のプロフィール（取得できなかった場合に備えて空オブジェクトを用意）
+  // 投稿者のプロフィール
   const a = row.author || {};
+
+  // 写真を表示順に並べる
+  const imageRows = [...(row.post_images || [])].sort(
+    (a, b) => a.sort_order - b.sort_order
+  );
+
+  // 写真の保存パスを配列にする
+  const imagePaths = imageRows.length > 0
+    ? imageRows.map((item) => item.image_path)
+    : (row.image_path ? [row.image_path] : []);
+
+  // 保存パスを表示用URLに変換する
+  const imageUrls = imagePaths.map((path) => publicUrl(path));
+
   return {
     id: row.id,
-    // 投稿者の内部ID。マイページで「自分の投稿」を絞り込むときに使う
     userId: row.user_id,
     name: a.display_name || "ユーザー",
-    // アイコンに表示する、表示名の1文字目
     avatar: (a.display_name || "も")[0],
-    // numeric型は文字列で返ることがあるので、数値に直す
     rating: Number(row.rating),
-    // 画面で表示する写真のURL
-    image: publicUrl(row.image_path),
-    // 削除時にStorageのファイルを消すために、元のパスも持っておく
+
+    // 1枚目の写真（これまでのコードとの互換性のため残す）
+    image: imageUrls[0] || "",
+
+    // 複数枚の写真
+    images: imageUrls,
+
+    // 写真の保存パス
     imagePath: row.image_path,
+    imagePaths: imagePaths,
+
     location: row.shop_name || "場所未設定",
     city: row.city || "",
     comment: row.comment || "",
-    // コメントを古い順に並べ替えて、{名前, 本文} の形に変換する
+
     comments: [...(row.comments || [])]
       .sort((x, y) => new Date(x.created_at) - new Date(y.created_at))
       .map((c) => ({
         name: c.commenter?.display_name || "ユーザー",
         text: c.body,
       })),
-    // 自分が保存した投稿かどうか
+
     saved: savedIds.has(row.id),
-    // 位置情報。緯度・経度の両方があるときだけ設定し、なければ null（地図は出さない）
+
     gps:
       row.latitude != null && row.longitude != null
         ? { latitude: row.latitude, longitude: row.longitude }
         : null,
-    // 投稿者の好み（名前をタップしたときのプロフィール表示に使う）
-    // 未設定のときは「普通」を表す 2 を入れる
+
     profile: {
       favoriteFoods: a.favorite_foods || "",
-      辛さ: a.spicy_pref ?? '未設定',
-      甘さ: a.sweet_pref ?? '未設定',
-      濃さ: a.strength_pref ?? '未設定',
+      辛さ: a.spicy_pref ?? "未設定",
+      甘さ: a.sweet_pref ?? "未設定",
+      濃さ: a.strength_pref ?? "未設定",
     },
   };
 };
@@ -120,7 +137,8 @@ export async function fetchPosts() {
     .select(
       `id, user_id, image_path, shop_name, city, latitude, longitude, rating, comment, created_at,
        author:profiles!user_id(display_name, favorite_foods, spicy_pref, sweet_pref, strength_pref),
-       comments(id, body, created_at, commenter:profiles!user_id(display_name))`,
+       comments(id, body, created_at, commenter:profiles!user_id(display_name)),
+       post_images(image_path, sort_order)`
     )
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -137,51 +155,110 @@ export async function fetchPosts() {
   return data.map((row) => toPost(row, savedIds));
 }
 
-// 投稿を作成する（写真をアップロードしてから、posts に1行追加する）
-//   post … CreatePost 画面で入力した内容。post.image は圧縮済みの data URL
+// 投稿を作成する（複数枚の写真をアップロードして保存する）
 export async function createPostRemote(post) {
   const me = await getMe();
 
-  // data URL（"data:image/jpeg;base64,..."）を、アップロード用の Blob に変換する
-  const blob = await (await fetch(post.image)).blob();
-  // 保存先のパス。自分のUUIDのフォルダに、時刻をファイル名にして置く
-  // （権限ルールで、自分のフォルダにしか書き込めないようにしてある）
-  const path = `${me.id}/${Date.now()}.jpg`;
+  // 投稿する写真を配列にする
+  const images = post.images && post.images.length > 0
+    ? post.images
+    : [post.image];
 
-  // ① 写真をStorageにアップロードする
-  const { error: upError } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, { contentType: "image/jpeg" });
-  if (upError) throw upError;
+  // アップロードした写真の保存先を記録する
+  const paths = [];
 
-  // ② 投稿の情報を posts に保存する
-  //   空の入力は null にして、DBに空文字が入らないようにする
-  const { error } = await supabase.from("posts").insert({
-    user_id: me.id,
-    image_path: path,
-    shop_name:
-      post.location && post.location !== "場所未設定" ? post.location : null,
-    city: post.city || null,
-    latitude: post.gps?.latitude ?? null,
-    longitude: post.gps?.longitude ?? null,
-    rating: post.rating,
-    comment: post.comment || null,
-  });
-  if (error) {
-    // 投稿の保存に失敗したら、先にアップロードした写真も消して、ゴミを残さない
-    await supabase.storage.from(BUCKET).remove([path]);
-    throw error;
+  let createdPostId = null;
+
+  try {
+    // ① 写真を1枚ずつStorageにアップロードする
+    for (let i = 0; i < images.length; i++) {
+      const blob = await (await fetch(images[i])).blob();
+
+      const path = `${me.id}/${Date.now()}-${i}.jpg`;
+
+      const { error: upError } = await supabase.storage
+        .from(BUCKET)
+        .upload(path, blob, { contentType: "image/jpeg" });
+
+      if (upError) throw upError;
+
+      paths.push(path);
+    }
+
+    // ② 投稿の情報をpostsに保存する
+    const { data: createdPost, error: postError } = await supabase
+      .from("posts")
+      .insert({
+        user_id: me.id,
+        image_path: paths[0],
+        shop_name:
+          post.location && post.location !== "場所未設定" ? post.location : null,
+        city: post.city || null,
+        latitude: post.gps?.latitude ?? null,
+        longitude: post.gps?.longitude ?? null,
+        rating: post.rating,
+        comment: post.comment || null,
+      })
+      .select("id")
+      .single();
+
+    if (postError) throw postError;
+
+    createdPostId = createdPost.id;
+
+    // ③ 写真の情報をpost_imagesに保存する
+    const imageRows = paths.map((path, index) => ({
+      post_id: createdPost.id,
+      image_path: path,
+      sort_order: index,
+    }));
+
+    const { error: imageError } = await supabase
+      .from("post_images")
+      .insert(imageRows);
+
+    if (imageError) throw imageError;
+
+
+  } catch (error) {
+  // 途中で失敗した場合、作成した投稿を削除する
+  if (createdPostId) {
+    await supabase.from("posts").delete().eq("id", createdPostId);
   }
+
+  // アップロードした写真を削除する
+  if (paths.length > 0) {
+    await supabase.storage.from(BUCKET).remove(paths);
+  }
+
+  throw error;
+ }
 }
 
-// 投稿を削除する（posts の行と、Storage の写真の両方）
+
+// 投稿を削除する（複数枚の写真も削除する）
 // 自分の投稿しか消せない（権限ルールで制限）
-// 関連するコメントと保存は、DB側の設定で投稿と一緒に自動的に消える
+// 関連するコメント・保存・写真情報はDB側の設定で自動的に消える
 export async function deletePostRemote(post) {
-  const { error } = await supabase.from("posts").delete().eq("id", post.id);
+
+  // 削除する写真の保存場所を配列にする
+  const paths = post.imagePaths && post.imagePaths.length > 0
+    ? post.imagePaths
+    : (post.imagePath ? [post.imagePath] : []);
+
+  // ① postsテーブルから投稿を削除する
+  const { error } = await supabase
+    .from("posts")
+    .delete()
+    .eq("id", post.id);
+
   if (error) throw error;
-  // 行を消せたあとで写真を消す（写真の削除に失敗しても、投稿は消えた状態を保つ）
-  await supabase.storage.from(BUCKET).remove([post.imagePath]);
+
+  // ② Storageから写真をすべて削除する
+  // 写真の削除に失敗しても、投稿は消えた状態を保つ
+  if (paths.length > 0) {
+    await supabase.storage.from(BUCKET).remove(paths);
+  }
 }
 
 /* ───────────────────────────────────────────────────────────
@@ -366,4 +443,5 @@ export async function fetchCounts() {
     .single();
   if (error) throw error;
   return { following: data.following_count, followers: data.follower_count };
+
 }

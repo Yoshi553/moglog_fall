@@ -88,6 +88,86 @@ function Stars({ value }) {
  *   "map"     … 場所の地図（📍を押す）
  * 同じボタンをもう一度押すと、本文の表示に戻る。
  */
+
+// 複数枚の写真を横にスライドして表示する
+function PhotoCarousel({ post }) {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [touchStartX, setTouchStartX] = useState(null);
+
+  // 複数枚の写真があればそれを使い、なければ従来の写真を使う
+  const images = post.images && post.images.length > 0
+    ? post.images
+    : [post.image];
+
+  // 指が画面に触れたとき
+  const handleTouchStart = (event) => {
+    setTouchStartX(event.touches[0].clientX);
+  };
+
+  // 指が画面から離れたとき
+  const handleTouchEnd = (event) => {
+    if (touchStartX === null) return;
+
+    const touchEndX = event.changedTouches[0].clientX;
+    const difference = touchStartX - touchEndX;
+
+    // 左にスワイプしたとき（次の写真）
+    if (difference > 50 && currentIndex < images.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+    }
+
+    // 右にスワイプしたとき（前の写真）
+    if (difference < -50 && currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
+    }
+
+    setTouchStartX(null);
+  };
+
+  return (
+    <div
+      className="post-photo"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* 写真を横に並べる部分 */}
+      <div
+        className="photo-slider"
+        style={{ transform: `translateX(-${currentIndex * 100}%)` }}
+      >
+        {images.map((image, index) => (
+          <img
+            key={index}
+            src={image}
+            alt={post.location || "投稿写真"}
+          />
+        ))}
+      </div>
+
+      {/* 写真の枚数表示 */}
+      {images.length > 1 && (
+        <span className="photo-count">
+          {currentIndex + 1}/{images.length}
+        </span>
+      )}
+
+      {/* 下部のドット */}
+      {images.length > 1 && (
+        <div className="photo-dots">
+          {images.map((image, index) => (
+            <button
+              key={index}
+              className={currentIndex === index ? "active-dot" : ""}
+              onClick={() => setCurrentIndex(index)}
+              aria-label={`${index + 1}枚目の写真`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
   const [expanded, setExpanded] = useState(false); // 本文を全文表示しているか
   const [activeAction, setActiveAction] = useState("photo"); // 今の表示（上の説明）
@@ -116,10 +196,8 @@ function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
         <Stars value={post.rating} />
       </div>
 
-      {/* ── 写真 ── */}
-      <div className="post-photo">
-        <img src={post.image} alt={post.location || "投稿写真"} />
-      </div>
+      {/* ── 複数枚の写真 ── */}
+      <PhotoCarousel post={post} /> 
 
       {/* ── アクションバー: 💬 コメント / 📍 地図 / 📁 保存 ── */}
       <div className="post-actions">
