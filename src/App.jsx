@@ -229,10 +229,10 @@ function ProfileSetup({ account, onSave }) {
   const [preferences, setPreferences] = useState(
     account.profile
       ? {
-          辛さ: account.profile["辛さ"] ?? 2,
-          甘さ: account.profile["甘さ"] ?? 2,
-          濃さ: account.profile["濃さ"] ?? 1,
-        }
+        辛さ: account.profile["辛さ"] ?? 2,
+        甘さ: account.profile["甘さ"] ?? 2,
+        濃さ: account.profile["濃さ"] ?? 1,
+      }
       : { 辛さ: 2, 甘さ: 2, 濃さ: 1 },
   );
   const save = () => onSave({ favoriteFoods: foods, ...preferences });
@@ -277,11 +277,11 @@ function ProfileSetup({ account, onSave }) {
                     <span>
                       {key === "濃さ"
                         ? ["薄味", "やや薄", "普通", "やや濃い", "濃い味"][
-                            value
-                          ]
+                        value
+                        ]
                         : ["苦手", "やや苦手", "普通", "やや好き", "好き"][
-                            value
-                          ]}
+                        value
+                        ]}
                     </span>
                   </button>
                 ),
@@ -309,7 +309,7 @@ function ProfileSetup({ account, onSave }) {
  *   ③ 最大1200pxに縮小し、JPEGに圧縮して画面に表示する
  */
 function CreatePost({ account, onCancel, onCreate }) {
-  const [image, setImage] = useState(""); // 圧縮済みの写真（data URL）
+  const [images, setImages] = useState([]); // 圧縮済みの写真（data URL）
   const [location, setLocation] = useState(""); // 店名
   const [city, setCity] = useState(""); // 市区町村
   const [rating, setRating] = useState(0); // 星評価（0〜5、0.5刻み）
@@ -330,45 +330,57 @@ function CreatePost({ account, onCancel, onCreate }) {
   };
 
   // 写真が選ばれたときの処理
-  const chooseImage = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+// 写真が選ばれたときの処理
+const chooseImage = async (event) => {
+  const files = Array.from(event.target.files);
+  if (files.length === 0) return;
 
-    // ① 写真に埋め込まれた位置情報（GPS）を読み取る
-    try {
-      const position = await exifr.gps(file);
-      if (position?.latitude != null && position?.longitude != null) {
-        const photoPosition = {
-          latitude: position.latitude,
-          longitude: position.longitude,
-        };
-        setGps(photoPosition);
-        setPin(photoPosition);
-        setCity(await getCityName(photoPosition));
-        setLocationStatus(
-          "写真から位置情報を取得しました。ピンをドラッグして調整できます。",
-        );
-      } else {
-        // GPSがない写真: 地図をタップして手動で設定してもらう
-        setGps(null);
-        setPin(null);
-        setCity("");
-        setLocationStatus(
-          "この写真には位置情報がありません。地図をタップしてピンを設定できます。",
-        );
-      }
-    } catch {
+  // ① 最初の写真に埋め込まれたGPS情報を読み取る
+  try {
+    const position = await exifr.gps(files[0]);
+
+    if (position?.latitude != null && position?.longitude != null) {
+      const photoPosition = {
+        latitude: position.latitude,
+        longitude: position.longitude,
+      };
+
+      setGps(photoPosition);
+      setPin(photoPosition);
+      setCity(await getCityName(photoPosition));
+
+      setLocationStatus(
+        "写真から位置情報を取得しました。ピンをドラッグして調整できます。",
+      );
+    } else {
       setGps(null);
       setPin(null);
       setCity("");
+
       setLocationStatus(
-        "位置情報を読み取れませんでした。地図をタップしてピンを設定できます。",
+        "この写真には位置情報がありません。地図をタップしてピンを設定できます。",
       );
     }
+  } catch {
+    setGps(null);
+    setPin(null);
+    setCity("");
+
+    setLocationStatus(
+      "位置情報を読み取れませんでした。地図をタップしてピンを設定できます。",
+    );
+  }
+
+  // 圧縮した写真を一時的に保存する配列
+  const compressedImages = [];
+
+  // ② 選択された写真を1枚ずつ処理する
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
 
     let uploadFile = file;
 
-    // ② HEIC / HEIF 形式かどうかを、拡張子とファイルの種類の両方で判定する
+    // HEIC / HEIF形式かどうかを判定する
     const isHeic =
       /\.hei(c|f)$/i.test(file.name) ||
       file.type === "image/heic" ||
@@ -391,170 +403,195 @@ function CreatePost({ account, onCancel, onCreate }) {
     }
 
     // ③ 写真を読み込む
-    const reader = new FileReader();
+    const compressedImage = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
 
-    reader.onload = () => {
-      const img = new Image();
+      reader.onload = () => {
+        const img = new Image();
 
-      img.onload = () => {
-        // canvas に縮小して描き、JPEGとして書き出す
-        const canvas = document.createElement("canvas");
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
 
-        // 最大サイズを1200pxにする
-        const maxSize = 1200;
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+          // 最大サイズを1200pxにする
+          const maxSize = 1200;
+          const scale = Math.min(
+            1,
+            maxSize / Math.max(img.width, img.height),
+          );
 
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
 
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // JPEG形式に圧縮
-        const compressedImage = canvas.toDataURL("image/jpeg", 0.7);
+          // JPEG形式に圧縮
+          const compressedImage = canvas.toDataURL("image/jpeg", 0.7);
 
-        setImage(compressedImage);
+          resolve(compressedImage);
+        };
+
+        img.onerror = () => reject();
+        img.src = reader.result;
       };
 
-      img.src = reader.result;
-    };
+      reader.onerror = () => reject();
 
-    reader.readAsDataURL(uploadFile);
-  };
-
-  // 「投稿する」を押したときの処理。写真がなければ何もしない
-  // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
-  const submit = () => {
-    if (!image) return;
-    onCreate({
-      id: `p-${Date.now()}`,
-      userId: account.userId,
-      name: account.name,
-      avatar: account.name[0] || "も",
-      rating,
-      image,
-      location: location || "",
-      city,
-      comment,
-      comments: [],
-      saved: false,
-      gps,
-      pin,
+      reader.readAsDataURL(uploadFile);
     });
-  };
 
-  return (
-    <main className="create-screen">
-      <Header title="投稿作成" onBack={onCancel} />
-      <section className="create-form">
-        {/* 写真の選択。選ぶとプレビューに切り替わる */}
-        <label className="photo-picker">
-          {image ? (
-            <img src={image} alt="選択した写真" />
-          ) : (
-            <>
-              <span>📷</span>
-              <b>写真を選ぶ</b>
-            </>
-          )}
-          <input
-            type="file"
-            accept="image/*,.heic,.heif"
-            onChange={chooseImage}
-          />
-        </label>
-        <label>
-          店名（任意）
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="例：くら寿司"
-          />
-        </label>
-        <label>
-          市区町村（任意）
-          <input
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="例： 茨城県つくば市天久保"
-          />
-        </label>
-        {/* 位置情報: 取得状況のメッセージ、座標、住所、調整用の地図 */}
-        <div className="location-picker">
-          <b>位置情報</b>
-          <p className="location-message">{locationStatus}</p>
-          {gps && (
-            <>
-              <small className="gps-coordinate">
-                緯度 {gps.latitude.toFixed(6)} / 経度 {gps.longitude.toFixed(6)}
-              </small>
-              <small className="reverse-address">
-                <ReverseLocationName
-                  post={{ location, gps }}
-                  position={pin}
-                  fallback="住所を取得中..."
-                />
-              </small>
-            </>
-          )}
-          <div
-            className="leaflet-location-map"
-            aria-label="地図上のピン。タップまたはドラッグで位置を変更できます"
-          >
-            <LocationMap
-              position={pin}
-              editable
-              onPositionChange={selectPosition}
-              className="create-location-map"
+    // 圧縮した写真を配列に追加
+    compressedImages.push(compressedImage);
+  }
+
+  // すべての写真を画面に反映する
+  setImages((prevImages) => prevImages.concat(compressedImages));
+};
+
+
+// 「投稿する」を押したときの処理。写真がなければ何もしない
+// 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
+// 「投稿する」を押したときの処理
+const submit = () => {
+  if (images.length === 0) return;
+
+  onCreate({
+    id: `p-${Date.now()}`,
+    userId: account.userId,
+    name: account.name,
+    avatar: account.name[0] || "も",
+    rating,
+    image: images[0],
+    images: images,
+    location: location || "",
+    city,
+    comment,
+    comments: [],
+    saved: false,
+    gps,
+    pin,
+  });
+};
+
+return (
+  <main className="create-screen">
+    <Header title="投稿作成" onBack={onCancel} />
+    <section className="create-form">
+      {/* 写真の選択。選ぶとプレビューに切り替わる */}
+      <label className="photo-picker">
+        {images.length > 0 ? (
+          images.map((image, index) => (
+            <img
+              key={index}
+              src={image}
+              alt={`選択した写真${index + 1}`}
             />
-          </div>
-        </div>
-        {/* 星評価: 0〜5を0.5刻みの点で並べ、押した点までを選択状態にする */}
-        <div className="rating-picker">
-          <b>評価</b>
-          <p>0〜5まで0.5刻みで選択</p>
-          <div
-            className="rating-line"
-            aria-label="評価を0から5まで0.5刻みで選択"
-          >
-            {[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => (
-              <button
-                type="button"
-                key={n}
-                className={`rating-dot ${n % 1 === 0 ? "integer" : "half"} ${n <= rating ? "selected" : ""}`}
-                onClick={() => setRating(n)}
-                aria-label={`${n}`}
-              >
-                <span />
-              </button>
-            ))}
-          </div>
-          <div className="rating-scale">
-            <span></span>
-            <strong>⭐️{rating} / 5</strong>
-            <span></span>
-          </div>
-        </div>
-        <label>
-          コメント(任意)
-          <textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            rows="5"
-            placeholder="みんなに感想を伝えましょう。"
+          ))
+        ) : (
+          <>
+            <span>📷</span>
+            <b>写真を選ぶ</b>
+          </>
+        )}
+        <input
+          type="file"
+          accept="image/*,.heic,.heif"
+          multiple
+          onChange={chooseImage}
+        />
+      </label>
+      <label>
+        店名（任意）
+        <input
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="例：くら寿司"
+        />
+      </label>
+      <label>
+        市区町村（任意）
+        <input
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder="例： 茨城県つくば市天久保"
+        />
+      </label>
+      {/* 位置情報: 取得状況のメッセージ、座標、住所、調整用の地図 */}
+      <div className="location-picker">
+        <b>位置情報</b>
+        <p className="location-message">{locationStatus}</p>
+        {gps && (
+          <>
+            <small className="gps-coordinate">
+              緯度 {gps.latitude.toFixed(6)} / 経度 {gps.longitude.toFixed(6)}
+            </small>
+            <small className="reverse-address">
+              <ReverseLocationName
+                post={{ location, gps }}
+                position={pin}
+                fallback="住所を取得中..."
+              />
+            </small>
+          </>
+        )}
+        <div
+          className="leaflet-location-map"
+          aria-label="地図上のピン。タップまたはドラッグで位置を変更できます"
+        >
+          <LocationMap
+            position={pin}
+            editable
+            onPositionChange={selectPosition}
+            className="create-location-map"
           />
-        </label>
-        <div className="create-buttons">
-          <button className="create-cancel-button" onClick={onCancel}>
-            キャンセル
-          </button>
-          <button className="create-submit-button" onClick={submit}>
-            投稿する
-          </button>
         </div>
-      </section>
-    </main>
-  );
+      </div>
+      {/* 星評価: 0〜5を0.5刻みの点で並べ、押した点までを選択状態にする */}
+      <div className="rating-picker">
+        <b>評価</b>
+        <p>0〜5まで0.5刻みで選択</p>
+        <div
+          className="rating-line"
+          aria-label="評価を0から5まで0.5刻みで選択"
+        >
+          {[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => (
+            <button
+              type="button"
+              key={n}
+              className={`rating-dot ${n % 1 === 0 ? "integer" : "half"} ${n <= rating ? "selected" : ""}`}
+              onClick={() => setRating(n)}
+              aria-label={`${n}`}
+            >
+              <span />
+            </button>
+          ))}
+        </div>
+        <div className="rating-scale">
+          <span></span>
+          <strong>⭐️{rating} / 5</strong>
+          <span></span>
+        </div>
+      </div>
+      <label>
+        コメント(任意)
+        <textarea
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          rows="5"
+          placeholder="みんなに感想を伝えましょう。"
+        />
+      </label>
+      <div className="create-buttons">
+        <button className="create-cancel-button" onClick={onCancel}>
+          キャンセル
+        </button>
+        <button className="create-submit-button" onClick={submit}>
+          投稿する
+        </button>
+      </div>
+    </section>
+  </main>
+);
 }
 
 /* ───────────────────────────────────────────────────────────
@@ -941,12 +978,12 @@ function App() {
       post.profile
         ? post
         : {
-            ...post,
-            profile:
-              account.profile && post.userId === account.id
-                ? account.profile
-                : post.profile,
-          },
+          ...post,
+          profile:
+            account.profile && post.userId === account.id
+              ? account.profile
+              : post.profile,
+        },
     );
 
   // 投稿を作成する。保存できたら一覧を読み込み直して、ホームへ戻る
