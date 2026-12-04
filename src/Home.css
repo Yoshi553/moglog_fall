@@ -5,32 +5,33 @@
  *
  * 【役割】
  * Home.jsx が表示する、投稿フィードの見た目を決める。
- * 色の変数（--line / --orange-deep / --blue など）は Common.css で定義したものを使う。
+ * 色の変数（--line / --blue など）は Common.css で定義したものを使う。
  *
  * 【ホーム画面の構造】
  *   .home-screen        … ホーム画面全体
  *     .filters          … 絞り込み欄（星評価・人・市）
  *     .feed-grid        … 投稿カードを縦に並べる一覧
  *       .post-card      … 投稿1件分のカード
- *         .post-author  … 上部: 投稿者（アイコン・名前）と星評価
- *         .post-photo   … 写真
+ *         .post-author  … 上部: 投稿者（アイコン・名前）・投稿日・星評価
+ *         .post-photo   … 写真（複数枚のときは横スライド）
+ *         .post-caption … 本文
  *         .post-actions … 💬 コメント / 📍 地図 / 📁 保存 の3つのボタン
- *         .post-detail  … 下部: 本文・コメント一覧・地図（ボタンで切り替わる）
+ *         .post-detail  … 下部: コメント一覧・地図（ボタンで切り替わる）
  *
  * 【このファイルの構成】
- *   1. 画面全体と絞り込み欄
+ *   1. 画面全体・通知・絞り込み欄
  *   2. 投稿一覧とカード
- *   3. カード上部（投稿者・星評価）
- *   4. 写真
- *   5. アクションバー（💬 📍 📁）
- *   6. 本文
+ *   3. カード上部（投稿者・投稿日・星評価）
+ *   4. 写真（スライダー）
+ *   5. 本文
+ *   6. アクションバー（💬 📍 📁）
  *   7. コメント欄
  *   8. 地図表示
  *   9. PC幅での調整
  */
 
 /* ───────────────────────────────────────────────────────────
- * 1. 画面全体と絞り込み欄
+ * 1. 画面全体・通知・絞り込み欄
  * ─────────────────────────────────────────────────────────── */
 
 /* ホーム画面全体: 画面の高さいっぱいまで広げる */
@@ -38,7 +39,7 @@
   min-height: 100vh;
 }
 
-/* 通知ボタン用にヘッダー右側を広く取る */
+/* 通知ボタン用に、ヘッダー右側を広く取る */
 .home-screen .topbar {
   grid-template-columns: 70px 1fr 150px;
 }
@@ -52,6 +53,7 @@
 .notification-button {
   position: relative;
 }
+/* 未読件数の丸いバッジ */
 .notification-badge {
   position: absolute;
   right: -5px;
@@ -67,6 +69,7 @@
   font-size: 9px;
   line-height: 1;
 }
+/* 通知の一覧パネル */
 .notification-panel {
   position: fixed;
   top: 58px;
@@ -109,6 +112,13 @@
 .notification-item:active {
   background: #fff4e7;
 }
+/* 通知に表示するコメント本文 */
+.notification-comment-text {
+  color: #52666d;
+  font-size: 11px;
+  line-height: 1.5;
+  word-break: break-word;
+}
 .notification-time {
   color: #91a0a5;
   font-size: 10px;
@@ -120,7 +130,7 @@
   gap: 8px;
   padding: 12px 14px 8px;
 }
-/* 各セレクト: 幅を均等に分け合う。min-width: 0 は、狭い画面でも欄が縮められるようにする指定 */
+/* 各セレクト: 幅を均等に分け合う。min-width: 0 は、狭い画面でも縮められるようにする指定 */
 .filters select {
   flex: 1;
   min-width: 0;
@@ -135,7 +145,7 @@
  * 2. 投稿一覧とカード
  * ─────────────────────────────────────────────────────────── */
 
-/* 投稿一覧: スマホでは1列の縦スクロール。幅が広い端末でも、最大560pxで中央に寄せる */
+/* 投稿一覧: 1列の縦スクロール。幅が広い端末でも、最大560pxで中央に寄せる */
 .feed-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -144,7 +154,7 @@
   max-width: 560px;
   margin: auto;
 }
-/* 投稿カード: 白背景・細い枠・角丸・薄い影で、浮いたカードに見せる */
+/* 投稿カード: 白背景・細い枠・角丸・薄い影 */
 .post-card {
   min-width: 0;
   background: white;
@@ -153,10 +163,15 @@
   overflow: hidden; /* 角丸からはみ出す写真を切り取る */
   box-shadow: 0 5px 18px rgba(78, 123, 133, 0.07);
 }
+/* カード内の区切り線 */
+.post-divider {
+  border: 0;
+  border-top: 2px solid #edf2f2;
+  margin: 0;
+}
 
 /* ───────────────────────────────────────────────────────────
- * 3. カード上部（投稿者・星評価）
- *    左に投稿者のアイコンと名前、右に星評価を配置する。
+ * 3. カード上部（投稿者・投稿日・星評価）
  * ─────────────────────────────────────────────────────────── */
 .post-author {
   height: 55px;
@@ -183,7 +198,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 投稿者の丸いアイコン（表示名の1文字目が入る） */
+/* 投稿者の丸いアイコン（表示名の1文字目） */
 .avatar {
   display: grid;
   place-items: center;
@@ -194,53 +209,32 @@
   color: #66818a;
   font-weight: 900;
 }
-
 .post-date {
   font-size: 12px;
   color: #888;
 }
-
-/* 星評価（⭐️ 4.5）: オレンジ系の文字で、折り返さず1行に収める */
+/* 星評価: オレンジ系の文字で、折り返さず1行に収める */
 .stars {
   color: #f5a44f;
   white-space: nowrap;
-
   font-size: 20px;
   letter-spacing: -1px;
 }
 
-.post-divider {
-  border: 0;
-  border-top: 2px solid #edf2f2;
-  margin: 0;
-}
-
 /* ───────────────────────────────────────────────────────────
- * 4. 写真
+ * 4. 写真（スライダー）
+ *    .photo-slider に写真を横一列に並べ、transform で表示位置をずらす。
  * ─────────────────────────────────────────────────────────── */
 
-/* 写真全体の枠 */
+/* 写真の枠: カード幅いっぱいで、縦横比は常に 4:3（横長）に固定する。
+   縦の写真も横の写真と同じ大きさの枠に収まる。
+   position と overflow は、枚数表示・ドット・スライドのために必要 */
 .post-photo {
-  width: 100%;
-  height: 250px;
-  background: #edf4f4;
   position: relative;
-  overflow: hidden;
-/* 投稿者の下、写真の上に本文を表示する */
-.post-caption {
-  padding: 10px 10px;
-}
-.post-caption p {
-  margin: 3px 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #000000;
-}
-
-/* 写真の枠: カード幅いっぱいに広げる。読み込み中は薄い灰色の背景が見える */
-.post-photo {
   width: 100%;
+  aspect-ratio: 4 / 3;
   background: #ffff;
+  overflow: hidden;
 }
 
 /* 写真を横に並べる部分 */
@@ -251,16 +245,17 @@
   transition: transform 0.3s ease;
 }
 
-/* 1枚ずつの写真 */
+/* 1枚ずつの写真: 枠いっぱいに表示し、はみ出す部分は切り取る
+   （切り取らず全体を見せたいときは cover を contain に変える） */
 .photo-slider img {
   flex: 0 0 100%;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   display: block;
 }
 
-/* 右上の写真枚数表示 */
+/* 右上の写真枚数表示（例: 1 / 3） */
 .photo-count {
   position: absolute;
   top: 10px;
@@ -272,7 +267,7 @@
   font-size: 12px;
 }
 
-/* 下部のドット */
+/* 下部のドット（押すとその写真へ移る） */
 .photo-dots {
   position: absolute;
   bottom: 8px;
@@ -282,8 +277,6 @@
   justify-content: center;
   gap: 6px;
 }
-
-/* ドット1つ分 */
 .photo-dots button {
   width: 7px;
   height: 7px;
@@ -292,7 +285,6 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.6);
 }
-
 /* 現在表示している写真のドット */
 .photo-dots button.active-dot {
   background: white;
@@ -300,7 +292,26 @@
 }
 
 /* ───────────────────────────────────────────────────────────
- * 5. アクションバー（💬 コメント / 📍 地図 / 📁 保存）
+ * 5. 本文
+ *    投稿者の下（写真の下）に、投稿のコメント本文を表示する。
+ * ─────────────────────────────────────────────────────────── */
+.post-caption {
+  padding: 10px;
+}
+.post-caption p {
+  margin: 3px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #000;
+}
+.photo-comment {
+  display: block;
+  overflow: visible;
+  text-align: left;
+}
+
+/* ───────────────────────────────────────────────────────────
+ * 6. アクションバー（💬 コメント / 📍 地図 / 📁 保存）
  *    3つのボタンを同じ幅で横に並べ、間に区切り線を入れる。
  * ─────────────────────────────────────────────────────────── */
 .post-actions {
@@ -309,7 +320,7 @@
   align-items: center;
   border-bottom: 1px solid #f1f4f4;
 }
-/* 3つのボタンを3等分（33.33%ずつ）にする */
+/* 3つのボタンを3等分にする */
 .post-actions button {
   width: 33.33%;
   height: 100%;
@@ -317,7 +328,7 @@
   background: white;
   font-size: 19px;
 }
-/* 各ボタンの中身: 絵文字を上、コメント数などの小さな数字を下に縦に並べる */
+/* 各ボタンの中身: 絵文字を上、小さな数字を下に縦に並べる */
 .post-action-button {
   display: flex;
   flex-direction: column;
@@ -339,12 +350,21 @@
   font-size: 11px;
   line-height: 11px;
 }
-/* いま開いている表示（コメント・地図）のボタン: 薄いオレンジの背景と枠線で目立たせる */
+/* いま開いている表示（コメント・地図）のボタン: 薄いオレンジの背景と枠線 */
 .post-action-button.active-action {
   background: #ffe8cf !important;
   box-shadow: inset 0 0 0 1px #f3ad63;
 }
-/* 保存済みの📁の絵文字の周り: 薄い黄色の丸い背景を付ける */
+/* 保存済みの📁ボタン全体: 薄い黄色の背景と、オレンジの枠線 */
+.post-action-button.saved-action {
+  background: #fff1d9 !important;
+  border: 1px solid #f3ad63 !important;
+  box-shadow: inset 0 0 0 1px #f3ad63;
+}
+.post-action-button.saved-action span {
+  color: #f3ad63;
+}
+/* 保存済みの📁の絵文字の周り: 薄い黄色の丸い背景 */
 .post-action-button span.saved {
   background: #fff1d9;
   color: #f3ad63;
@@ -352,35 +372,12 @@
   padding: 1px 4px;
 }
 
-/* 保存済みの📁ボタン全体: 薄い黄色の背景と、オレンジの枠線 */
-.post-action-button.saved-action {
-  background: #fff1d9 !important;
-  border: 1px solid #f3ad63 !important;
-  box-shadow: inset 0 0 0 1px #f3ad63;
-}
-
-.post-action-button.saved-action span {
-  color: #f3ad63;
-}
-
-/* ───────────────────────────────────────────────────────────
- * 6. 本文
- *    アクションバーの下のエリア。普通は投稿のコメント本文を表示し、
- *    💬や📍を押すと、コメント欄や地図に切り替わる。
- * ─────────────────────────────────────────────────────────── */
-
-.photo-comment {
-  display:block;
-  overflow: visible;
-  text-align: left;
-}
-
 /* ───────────────────────────────────────────────────────────
  * 7. コメント欄
  *    チャットのように、自分のコメントを右、他の人のコメントを左に出す。
  * ─────────────────────────────────────────────────────────── */
 
-/* コメント欄全体: 上に区切り線を入れる。多いときは、欄の中だけスクロールする */
+/* コメント欄全体: 上に区切り線。多いときは、欄の中だけスクロールする */
 .comments-panel {
   margin-top: 8px;
   padding-top: 7px;
@@ -429,7 +426,7 @@
   font-size: 11px;
   line-height: 1.45;
 }
-/* 自分の吹き出し: 薄いオレンジ。右下の角だけ小さくして、右から話している形にする */
+/* 自分の吹き出し: 薄いオレンジ。右下の角だけ小さくする */
 .chat-row.mine .chat-bubble {
   background: #fff0df;
   color: #715e4c;
@@ -477,6 +474,7 @@
  * 8. 地図表示
  *    📍を押したとき、カードの中に店名（住所）と地図を表示する。
  *    地図そのものの大きさは、Common.css の .inline-location-map で決めている。
+ *    （自前で描いていた頃の .inline-map / .map-pin は、Leaflet に置き換えたため削除）
  * ─────────────────────────────────────────────────────────── */
 .inline-place {
   display: flex;
@@ -487,44 +485,13 @@
 .inline-place > b {
   color: #58747a;
 }
-/*
- * 以下3つ（.inline-map / .inline-map .road / .map-pin）は、地図を自前で描いていた頃の名残。
- * 今は Leaflet の地図に置き換わっているため、使われていない可能性がある。
- */
-.inline-map {
-  position: relative;
-  height: 150px;
-  overflow: hidden;
-  border-radius: 12px;
-  background: #dff3ee;
-}
-.inline-map .road {
-  position: absolute;
-}
-.map-pin {
-  position: absolute;
-  z-index: 3;
-  transform: translate(-50%, -85%);
-  font-size: 34px;
-}
 
 /* ───────────────────────────────────────────────────────────
  * 9. PC幅（700px以上）での調整
- *    一覧の幅はスマホと同じ560pxのまま、カードの角をスマホより少し丸くする。
+ *    一覧の幅はスマホと同じ560pxのまま、カードの角を少し丸くする。
  * ─────────────────────────────────────────────────────────── */
 @media (min-width: 700px) {
-  .feed-grid {
-    max-width: 560px;
-  }
   .post-card {
     border-radius: 18px;
   }
-}
-
-/* 通知一覧に表示するコメント本文を読みやすくするスタイル */
-.notification-comment-text {
-  color: #52666d;
-  font-size: 11px;
-  line-height: 1.5;
-  word-break: break-word;
 }

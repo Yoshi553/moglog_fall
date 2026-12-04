@@ -11,12 +11,9 @@
  *
  * 【ファイルの構成】
  *   1. import
- *   2. 小さな表示部品（Header / Stars）
+ *   2. 小さな表示部品（Header / Stars / PhotoCarousel）
  *   3. PostCard … 投稿1件分のカード
- *   4. Home     … ホーム画面本体（絞り込みと一覧）
- *
- * 【見た目】
- * クラス名のスタイルは Home.css（と共通の Common.css）で決めている。
+ *   4. Home     … ホーム画面本体（絞り込みと一覧、通知）
  */
 
 /* ───────────────────────────────────────────────────────────
@@ -24,10 +21,6 @@
  * ─────────────────────────────────────────────────────────── */
 import { useEffect, useMemo, useState } from "react";
 import "./Home.css";
-// LocationMap … 地図の表示部品
-// ReverseLocationName … 座標から住所や場所名を表示する部品
-// getCityName … 座標から市区町村名を取る関数
-// getPostPosition … 投稿から地図用の座標を取り出す関数
 import LocationMap, {
   ReverseLocationName,
   getCityName,
@@ -38,12 +31,7 @@ import LocationMap, {
  * 2. 小さな表示部品
  * ─────────────────────────────────────────────────────────── */
 
-/*
- * 共通ヘッダー: 画面上部にタイトルと、右側のボタン（「＋ 投稿」）を表示する
- *   title  … 中央のタイトル
- *   right  … 右側に置く要素
- *   onBack … 渡すと左に戻るボタンを出す（ホームでは使わない）
- */
+/* 共通ヘッダー */
 function Header({ title, right, onBack }) {
   return (
     <header className="topbar">
@@ -60,12 +48,77 @@ function Header({ title, right, onBack }) {
   );
 }
 
-/* 星表示: 投稿一覧では「⭐️ 4.5」のように、星と数値を1つの評価表示として出す */
+/* 星表示 */
 function Stars({ value }) {
   return (
     <span className="stars" aria-label={`評価 ${value}`}>
       ⭐️ {value}
     </span>
+  );
+}
+
+/*
+ * 写真表示。
+ * post.images（配列）があればそれを、なければ post.image（1枚）を使う。
+ * 2枚以上のときだけ、左右ボタンとドットを出す。
+ */
+function PhotoCarousel({ post }) {
+  const photos =
+    Array.isArray(post.images) && post.images.length > 0
+      ? post.images
+      : post.image
+        ? [post.image]
+        : [];
+  const [index, setIndex] = useState(0);
+  const [touchStartX, setTouchStartX] = useState(null);
+
+  if (photos.length === 0) return null;
+
+  const current = Math.min(index, photos.length - 1);
+  const go = (i) => setIndex(Math.max(0, Math.min(photos.length - 1, i)));
+
+  // スマホのスワイプで前後の写真へ移る（40px以上動かしたとき）
+  const handleTouchEnd = (event) => {
+    if (touchStartX == null) return;
+    const diff = event.changedTouches[0].clientX - touchStartX;
+    if (diff <= -40) go(current + 1);
+    if (diff >= 40) go(current - 1);
+    setTouchStartX(null);
+  };
+
+  return (
+    <div
+      className="post-photo"
+      onTouchStart={(event) => setTouchStartX(event.touches[0].clientX)}
+      onTouchEnd={handleTouchEnd}
+    >
+      <div
+        className="photo-slider"
+        style={{ transform: `translateX(-${current * 100}%)` }}
+      >
+        {photos.map((src, i) => (
+          <img key={i} src={src} alt={post.location || "投稿写真"} />
+        ))}
+      </div>
+      {photos.length > 1 && (
+        <>
+          <span className="photo-count">
+            {current + 1} / {photos.length}
+          </span>
+          <div className="photo-dots">
+            {photos.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                className={i === current ? "active-dot" : ""}
+                onClick={() => go(i)}
+                aria-label={`${i + 1}枚目の写真`}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -75,126 +128,31 @@ function Stars({ value }) {
 
 /*
  * 投稿1件分のカード
- *   post        … 表示する投稿
- *   onSave      … 📁を押したとき、投稿IDを渡して呼ぶ（保存状態の切り替え）
- *   onComment   … コメントを送るとき、投稿IDと本文を渡して呼ぶ
- *   onProfile   … 投稿者の名前を押したとき、投稿を渡して呼ぶ（プロフィールを開く）
- *   onMap       … 受け取っているが、このカードでは使っていない（地図はカード内に表示する）
- *   accountName … 自分の表示名。自分のコメントを右側に出すために使う
- *
- * カードの下半分（post-detail）は、状態 activeAction で表示を切り替える。
- *   "photo"   … 投稿の本文（初期状態）
- *   "comment" … コメント一覧と入力欄（💬を押す）
- *   "map"     … 場所の地図（📍を押す）
- * 同じボタンをもう一度押すと、本文の表示に戻る。
+ * 下半分（post-detail）は、状態 activeAction で表示を切り替える。
+ *   "photo"   … 何も出さない（初期状態）
+ *   "comment" … コメント一覧と入力欄（💬）
+ *   "map"     … 場所の地図（📍）
  */
-
-// 複数枚の写真を横にスライドして表示する
-function PhotoCarousel({ post }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [touchStartX, setTouchStartX] = useState(null);
-
-  // 複数枚の写真があればそれを使い、なければ従来の写真を使う
-  const images = post.images && post.images.length > 0
-    ? post.images
-    : [post.image];
-
-  // 指が画面に触れたとき
-  const handleTouchStart = (event) => {
-    setTouchStartX(event.touches[0].clientX);
-  };
-
-  // 指が画面から離れたとき
-  const handleTouchEnd = (event) => {
-    if (touchStartX === null) return;
-
-    const touchEndX = event.changedTouches[0].clientX;
-    const difference = touchStartX - touchEndX;
-
-    // 左にスワイプしたとき（次の写真）
-    if (difference > 50 && currentIndex < images.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    }
-
-    // 右にスワイプしたとき（前の写真）
-    if (difference < -50 && currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-    }
-
-    setTouchStartX(null);
-  };
-
-  return (
-    <div
-      className="post-photo"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      {/* 写真を横に並べる部分 */}
-      <div
-        className="photo-slider"
-        style={{ transform: `translateX(-${currentIndex * 100}%)` }}
-      >
-        {images.map((image, index) => (
-          <img
-            key={index}
-            src={image}
-            alt={post.location || "投稿写真"}
-          />
-        ))}
-      </div>
-
-      {/* 写真の枚数表示 */}
-      {images.length > 1 && (
-        <span className="photo-count">
-          {currentIndex + 1}/{images.length}
-        </span>
-      )}
-
-      {/* 下部のドット */}
-      {images.length > 1 && (
-        <div className="photo-dots">
-          {images.map((image, index) => (
-            <button
-              key={index}
-              className={currentIndex === index ? "active-dot" : ""}
-              onClick={() => setCurrentIndex(index)}
-              aria-label={`${index + 1}枚目の写真`}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
 function PostCard({
   post,
   onSave,
   onComment,
   onProfile,
-  onMap,
   accountName,
   onCommentsOpened,
 }) {
-  // console.log("投稿データ:", post);
-  // console.log("投稿日:", post.created_at);
-  const [expanded, setExpanded] = useState(false); // 本文を全文表示しているか
-  const [activeAction, setActiveAction] = useState("photo"); // 今の表示（上の説明）
-  const [comment, setComment] = useState(""); // 入力中のコメント
+  const [activeAction, setActiveAction] = useState("photo");
+  const [comment, setComment] = useState("");
 
   // コメントの「送信」を押したときの処理
   const addComment = (event) => {
-    event.preventEvent?.(); // （存在しないメソッドを安全に呼ぶ形のため、実際には何も起きない）
-    // フォーム送信によるページの再読み込みを止める
     event.preventDefault();
-    // 空白だけのコメントは送らない
     if (!comment.trim()) return;
     onComment(post.id, comment.trim());
     setComment("");
   };
 
+  // 投稿日。取れない・不正な値のときは空欄にする
   const rawDate = post.createdAt ?? post.created_at;
   const parsedDate = rawDate ? new Date(rawDate) : null;
   const dateLabel =
@@ -218,27 +176,22 @@ function PostCard({
         <Stars value={post.rating} />
       </div>
 
-      {/* ── 複数枚の写真 ── */}
-      <PhotoCarousel post={post} /> 
       <hr className="post-divider" />
 
       {/* ── 本文: アイコンと名前の下、写真の上 ── */}
-
       <div className="post-caption">
         <p className="photo-comment">{post.comment}</p>
       </div>
 
-      {/* ── 写真 ── */}
-      <div className="post-photo">
-        <hr className="post-divider" />
-        <img src={post.image} alt={post.location || "投稿写真"} />
-      </div>
+      <hr className="post-divider" />
+
+      {/* ── 写真（複数枚対応） ── */}
+      <PhotoCarousel post={post} />
 
       <hr className="post-divider" />
 
       {/* ── アクションバー: 💬 コメント / 📍 地図 / 📁 保存 ── */}
       <div className="post-actions">
-        {/* 💬: コメント欄の表示と非表示を切り替える。数字はコメントの件数 */}
         <button
           className={`post-action-button ${activeAction === "comment" ? "active-action" : ""}`}
           aria-label="コメント"
@@ -252,7 +205,6 @@ function PostCard({
           <span>💬</span>
           <small>{post.comments.length}</small>
         </button>
-        {/* 📍: 地図の表示と非表示を切り替える */}
         <button
           className={`post-action-button ${activeAction === "map" ? "active-action" : ""}`}
           aria-label="場所を確認"
@@ -262,7 +214,6 @@ function PostCard({
         >
           <span>📍</span>
         </button>
-        {/* 📁: 保存と保存解除を切り替える。保存済みなら色が付く */}
         <button
           className={`post-action-button ${post.saved ? "saved-action" : ""}`}
           aria-label="保存"
@@ -272,9 +223,8 @@ function PostCard({
         </button>
       </div>
 
-      {/* ── 下部: activeAction に応じて、本文・コメント・地図のどれかを表示する ── */}
+      {/* ── 下部: コメントまたは地図 ── */}
       <div className="post-detail">
-        {/* コメント欄。自分のコメントは右（mine）、他の人のコメントは左（other） */}
         {activeAction === "comment" && (
           <div className="comments-panel">
             {post.comments.map((item, index) => {
@@ -282,9 +232,8 @@ function PostCard({
               return (
                 <div
                   className={`chat-row ${isMine ? "mine" : "other"}`}
-                  key={`${item.name}-${index}`}
+                  key={item.id || `${item.name}-${index}`}
                 >
-                  {/* アイコンには、コメントした人の名前の1文字目を出す */}
                   <span className="chat-avatar">{item.name[0]}</span>
                   <div className="chat-bubble">
                     <b>{item.name}</b>
@@ -296,7 +245,6 @@ function PostCard({
             {post.comments.length === 0 && (
               <p className="no-comments">まだコメントはありません</p>
             )}
-            {/* コメントの入力欄 */}
             <form className="comment-form" onSubmit={addComment}>
               <input
                 value={comment}
@@ -308,7 +256,6 @@ function PostCard({
           </div>
         )}
 
-        {/* 地図。店名（または住所）と、ピンを立てた地図をカードの中に表示する */}
         {activeAction === "map" && (
           <div className="inline-place">
             <b>
@@ -327,18 +274,16 @@ function PostCard({
  * ─────────────────────────────────────────────────────────── */
 
 /*
- * ホーム画面: 星・人・市で投稿を絞り込み、投稿一覧を表示する
- *   posts       … 見える投稿の一覧（App.jsx が Supabase から読み込んだもの）
- *   onSave など … 操作用の関数。PostCard へそのまま渡す
- *   onCreate    … 「＋ 投稿」ボタンを押したとき、投稿作成画面へ進む
+ *   posts       … 見える投稿の一覧
+ *   onCreate    … 「＋ 投稿」ボタンを押したとき
  *   accountName … 自分の表示名
+ *   accountId   … 自分の内部ID（通知の判定に使う）
  */
 export default function Home({
   posts,
   onSave,
   onComment,
   onProfile,
-  onMap,
   onCreate,
   accountName,
   accountId,
@@ -347,9 +292,11 @@ export default function Home({
   const [ratingFilter, setRatingFilter] = useState("all");
   const [peopleFilter, setPeopleFilter] = useState("all");
   const [locationFilter, setLocationFilter] = useState("all");
-  // 投稿IDごとの市区町村名。例: { "投稿ID": "渋谷区" }
+  // 投稿IDごとの市区町村名
   const [cityByPost, setCityByPost] = useState({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  // 既読のコメントIDを、ユーザーごとにlocalStorageへ保存する
   const readStorageKey = `moglog_read_comments_v3_${accountId || "guest"}`;
   const [readCommentIds, setReadCommentIds] = useState(() => {
     try {
@@ -373,6 +320,7 @@ export default function Home({
     localStorage.setItem(readStorageKey, JSON.stringify([...readCommentIds]));
   }, [readCommentIds, readStorageKey]);
 
+  // 投稿のコメント欄を開いたとき、他の人のコメントを既読にする
   const markPostCommentsAsRead = (postId) => {
     const target = posts.find((post) => post.id === postId);
     if (!target) return;
@@ -395,19 +343,14 @@ export default function Home({
     });
   };
 
-  // 「人」の選択肢: 投稿に出てくる表示名を重複なしで並べる（先頭は「すべての人」）
-  // posts が変わったときだけ作り直す（useMemo）
+  // 「人」の選択肢
   const people = useMemo(
     () => ["all", ...new Set(posts.map((post) => post.name))],
     [posts],
   );
 
   // 各投稿の市区町村名を調べて、cityByPost に入れる
-  //   ・投稿にすでに city があれば、それを使う
-  //   ・なければ、位置情報の座標から市区町村名を取得する（通信が発生する）
-  //   ・座標もなければ「市区町村未設定」にする
   useEffect(() => {
-    // 調べている途中で posts が変わったり画面が閉じたりしたとき、古い結果を捨てるための印
     let cancelled = false;
     Promise.all(
       posts.map(async (post) => {
@@ -419,13 +362,12 @@ export default function Home({
     ).then((entries) => {
       if (!cancelled) setCityByPost(Object.fromEntries(entries));
     });
-    // この処理が不要になったとき（再実行や画面を閉じたとき）に呼ばれる後片付け
     return () => {
       cancelled = true;
     };
   }, [posts]);
 
-  // 「市」の選択肢: 調べ終わった市区町村名を重複なしで並べる（先頭は「すべての市」）
+  // 「市」の選択肢
   const locations = useMemo(
     () => [
       "all",
@@ -434,7 +376,7 @@ export default function Home({
     [posts, cityByPost],
   );
 
-  // 3つの条件をすべて満たす投稿だけを残す（"all" の条件は、常に通過する）
+  // 3つの条件をすべて満たす投稿だけを残す
   const filtered = posts.filter(
     (post) =>
       (ratingFilter === "all" || post.rating === Number(ratingFilter)) &&
@@ -481,6 +423,7 @@ export default function Home({
     });
   };
 
+  // 通知を押したら、その投稿までスクロールする
   const scrollToPost = (postId, commentId) => {
     markCommentAsRead(commentId);
     setRatingFilter("all");
@@ -566,7 +509,6 @@ export default function Home({
 
       {/* ── 絞り込み欄: 星評価 / 人 / 市 ── */}
       <div className="filters">
-        {/* 星評価: 5から0まで0.5刻み。「0 ★」の投稿も絞り込める */}
         <select
           value={ratingFilter}
           onChange={(event) => setRatingFilter(event.target.value)}
@@ -579,7 +521,6 @@ export default function Home({
             </option>
           ))}
         </select>
-        {/* 人: 投稿に出てくる表示名 */}
         <select
           value={peopleFilter}
           onChange={(event) => setPeopleFilter(event.target.value)}
@@ -591,7 +532,6 @@ export default function Home({
             </option>
           ))}
         </select>
-        {/* 市: 投稿の市区町村名 */}
         <select
           value={locationFilter}
           onChange={(event) => setLocationFilter(event.target.value)}
@@ -605,7 +545,7 @@ export default function Home({
         </select>
       </div>
 
-      {/* ── 投稿一覧: 絞り込んだ投稿を、カードとして縦に並べる ── */}
+      {/* ── 投稿一覧 ── */}
       <div className="feed-grid">
         {filtered.map((post) => (
           <PostCard
@@ -614,7 +554,6 @@ export default function Home({
             onSave={onSave}
             onComment={onComment}
             onProfile={onProfile}
-            onMap={onMap}
             accountName={accountName}
             onCommentsOpened={markPostCommentsAsRead}
           />
@@ -622,4 +561,4 @@ export default function Home({
       </div>
     </main>
   );
-}}
+}
