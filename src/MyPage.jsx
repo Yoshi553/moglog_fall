@@ -11,9 +11,12 @@ import "./MyPage.css";
 // これらの関数を通してデータベースとの通信を行う。
 import {
   fetchFollowing, // 自分がフォローしているユーザー一覧を取得
+  fetchPendingFollowing, // 自分が送信した未承認のフォロー申請一覧を取得
   fetchFollowers, // 自分のフォロワー一覧を取得
   fetchRequests, // 届いているフォロー申請一覧を取得
   sendFollowRequest, // 指定したユーザーにフォロー申請を送信
+  followBackRemote, // フォロワーにフォローバック申請を送信
+  cancelFollowBackRemote, // フォローバックの未承認申請を取り消す
   answerRequestRemote, // 届いたフォロー申請を許可・拒否
   unfollowRemote, // 自分がフォローしているユーザーを解除
   removeFollowerRemote, // 自分のフォロワーを削除
@@ -101,6 +104,8 @@ export function SocialListModal({ type, onClose }) {
 
   // 自分に届いているフォロー申請の一覧を保持する。
   const [requests, setRequests] = useState([]);
+  const [followBackSentIds, setFollowBackSentIds] = useState([]);
+  const [followBackLoadingId, setFollowBackLoadingId] = useState(null);
 
   /*
    * reload
@@ -119,16 +124,18 @@ export function SocialListModal({ type, onClose }) {
   const reload = async () => {
     try {
       // 3つのAPI通信を同時に実行し、すべての結果を待つ。
-      const [a, b, c] = await Promise.all([
+      const [a, b, c, d] = await Promise.all([
         fetchFollowing(), // フォロー一覧を取得
+        fetchPendingFollowing(), // 送信済みのフォロー申請を取得
         fetchFollowers(), // フォロワー一覧を取得
         fetchRequests(), // フォロー申請一覧を取得
       ]);
 
       // 取得したデータをそれぞれのstateに保存する。
       setFollows(a);
-      setFollowers(b);
-      setRequests(c);
+      setFollowBackSentIds(b);
+      setFollowers(c);
+      setRequests(d);
     } catch (e) {
       // データ取得に失敗した場合は、エラー内容をコンソールに表示する。
       console.log("social load error:", e.message);
@@ -202,6 +209,30 @@ export function SocialListModal({ type, onClose }) {
       // 処理に失敗した場合のエラー表示。
       console.log("answer error:", e.message);
       setMessage("処理に失敗しました");
+    }
+  };
+
+  const toggleFollowBack = async (person) => {
+    const requestSent = followBackSentIds.includes(person.id);
+    setFollowBackLoadingId(person.id);
+    try {
+      if (requestSent) {
+        await cancelFollowBackRemote(person.id);
+        setFollowBackSentIds((ids) => ids.filter((id) => id !== person.id));
+        setMessage(`${person.name}さんへのリクエストを取り消しました`);
+      } else {
+        await followBackRemote(person.id);
+        setFollowBackSentIds((ids) =>
+          ids.includes(person.id) ? ids : [...ids, person.id],
+        );
+        setMessage(`${person.name}さんにフォロー申請を送りました`);
+      }
+      await reload();
+    } catch (e) {
+      console.log("follow back error:", e.message);
+      setMessage(e.message || "フォローバックに失敗しました");
+    } finally {
+      setFollowBackLoadingId(null);
     }
   };
 
@@ -377,7 +408,9 @@ export function SocialListModal({ type, onClose }) {
             {(type === "follow" ? follows : followers).map((person) => (
               // ユーザー1人につき1つの表示行を作成する。
               <div className="social-item" key={person.id}>
-                <div className="social-item-main">
+                <div
+                  className={`social-item-main ${type === "follower" ? "follower-item-main" : ""}`}
+                >
                   {/* ユーザー名の最初の文字をアイコンとして表示する。 */}
                   <span className="small-avatar">{person.name[0]}</span>
 
@@ -394,14 +427,34 @@ export function SocialListModal({ type, onClose }) {
                       削除
                     </button>
                   ) : (
-                    // 自分のフォロワーの場合。
-                    // ボタンを押すとフォロワー削除の確認画面を表示する。
-                    <button
-                      className="follower-delete-button"
-                      onClick={() => confirmAction("follower", person)}
-                    >
-                      削除
-                    </button>
+                    <div className="social-item-actions">
+                      {!follows.some((follow) => follow.id === person.id) && (
+                        <button
+                          className={`create-button follow-back-button ${
+                            followBackSentIds.includes(person.id)
+                              ? "requested"
+                              : ""
+                          }`}
+                          disabled={
+                            followBackLoadingId === person.id
+                          }
+                          onClick={() => toggleFollowBack(person)}
+                        >
+                          {followBackLoadingId === person.id
+                            ? "処理中…"
+                            : followBackSentIds.includes(person.id)
+                              ? "リクエスト済み"
+                              : "フォローバック"}
+                        </button>
+                      )}
+                      {/* フォロワー削除は右端から引き続き操作できる。 */}
+                      <button
+                        className="follower-delete-button"
+                        onClick={() => confirmAction("follower", person)}
+                      >
+                        削除
+                      </button>
+                    </div>
                   )}
                 </div>
 

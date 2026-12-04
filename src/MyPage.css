@@ -462,6 +462,20 @@
   align-items: center;
   gap: 9px;
 }
+.social-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.follow-back-button {
+  padding: 7px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+.follow-back-button.requested {
+  background: #edf2f2;
+  color: #718087;
+}
 /* 一覧の小さな丸いアイコン（名前の1文字目） */
 .small-avatar {
   display: grid;
@@ -791,7 +805,7 @@
 }
 
 /* 以前の、フォロー一覧の1行をボタンとして作っていた頃の指定 */
-.social-list button {
+.social-list > button {
   min-height: 62px;
   display: grid;
   grid-template-columns: 46px 1fr auto;
@@ -803,7 +817,7 @@
   text-align: left;
   color: #52636a;
 }
-.social-list button small {
+.social-list > button small {
   color: #64a7b5;
   background: #edf8fa;
   border-radius: 12px;
