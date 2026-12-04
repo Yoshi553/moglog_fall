@@ -57,10 +57,10 @@ import "leaflet/dist/leaflet.css";
 /*
  * 地図の中心を、指定した位置へ移動する部品
  *   position … 移動先 [緯度, 経度]
- *   zoom     … 拡大の度合い（大きいほど拡大。初期値は16 = 街並みが見えるくらい）
+ *   zoom     … 拡大の度合い（大きいほど拡大。初期値は14 = 街区や道路が見えるくらい）
  * 位置が変わったとき（写真を選び直したときなど）に、地図もそこへ動かす。
  */
-function RecenterMap({ position, zoom = 16 }) {
+function RecenterMap({ position, zoom = 14 }) {
   const map = useMap();
   useEffect(() => {
     if (position) map.setView(position, zoom);
@@ -265,8 +265,8 @@ export default function LocationMap({
     <div className={`location-leaflet-map ${className}`}>
       <MapContainer
         center={center}
-        // 位置があるときは街並みが見える拡大（16）、ないときは都市全体が見える拡大（11）
-        zoom={currentPosition ? 16 : 11}
+        // 位置があるときも、ないときも広めに表示（14）
+        zoom={14}
         scrollWheelZoom
       >
         {/* 地図の画像。OpenStreetMap から配信されるものを使う（出典の表示は利用条件） */}
@@ -296,7 +296,7 @@ export default function LocationMap({
           />
         )}
         {/* 位置が変わったら、地図の中心もそこへ動かす */}
-        {currentPosition && <RecenterMap position={center} zoom={16} />}
+        {currentPosition && <RecenterMap position={center} zoom={14} />}
         {/* editable のときだけ、地図のタップを受け付ける */}
         {editable && <LocationMapEvents onSelect={selectPosition} />}
       </MapContainer>

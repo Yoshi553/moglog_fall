@@ -169,6 +169,17 @@ function PhotoCarousel({ post }) {
 }
 
 function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
+function PostCard({
+  post,
+  onSave,
+  onComment,
+  onProfile,
+  onMap,
+  accountName,
+  onCommentsOpened,
+}) {
+  // console.log("投稿データ:", post);
+  // console.log("投稿日:", post.created_at);
   const [expanded, setExpanded] = useState(false); // 本文を全文表示しているか
   const [activeAction, setActiveAction] = useState("photo"); // 今の表示（上の説明）
   const [comment, setComment] = useState(""); // 入力中のコメント
@@ -184,20 +195,46 @@ function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
     setComment("");
   };
 
+  const rawDate = post.createdAt ?? post.created_at;
+  const parsedDate = rawDate ? new Date(rawDate) : null;
+  const dateLabel =
+    parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toLocaleDateString("ja-JP")
+      : "";
+
   return (
-    <article className="post-card">
-      {/* ── 上部: 投稿者（アイコンと名前）と星評価 ── */}
+    <article className="post-card" id={`post-${post.id}`}>
       <div className="post-author">
-        {/* 名前を押すと、投稿者のプロフィールのモーダルが開く */}
+        {/* 投稿者 */}
         <button className="author-button" onClick={() => onProfile(post)}>
           <span className="avatar">{post.avatar}</span>
           <b>{post.name}</b>
         </button>
+
+        {/* 投稿日 */}
+        <span className="post-date">{dateLabel}</span>
+
+        {/* 星評価 */}
         <Stars value={post.rating} />
       </div>
 
       {/* ── 複数枚の写真 ── */}
       <PhotoCarousel post={post} /> 
+      <hr className="post-divider" />
+
+      {/* ── 本文: アイコンと名前の下、写真の上 ── */}
+
+      <div className="post-caption">
+        <p className="photo-comment">{post.comment}</p>
+      </div>
+
+      {/* ── 写真 ── */}
+      <div className="post-photo">
+        <hr className="post-divider" />
+        <img src={post.image} alt={post.location || "投稿写真"} />
+      </div>
+
+      <hr className="post-divider" />
 
       {/* ── アクションバー: 💬 コメント / 📍 地図 / 📁 保存 ── */}
       <div className="post-actions">
@@ -205,11 +242,12 @@ function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
         <button
           className={`post-action-button ${activeAction === "comment" ? "active-action" : ""}`}
           aria-label="コメント"
-          onClick={() =>
+          onClick={() => {
+            if (activeAction !== "comment") onCommentsOpened?.(post.id);
             setActiveAction((current) =>
               current === "comment" ? "photo" : "comment",
-            )
-          }
+            );
+          }}
         >
           <span>💬</span>
           <small>{post.comments.length}</small>
@@ -236,25 +274,6 @@ function PostCard({ post, onSave, onComment, onProfile, onMap, accountName }) {
 
       {/* ── 下部: activeAction に応じて、本文・コメント・地図のどれかを表示する ── */}
       <div className="post-detail">
-        {/* 本文。通常は2行までで省略し、45文字を超えるときだけ「全文を読む」を出す */}
-        {activeAction === "photo" && (
-          <>
-            <p
-              className={expanded ? "photo-comment expanded" : "photo-comment"}
-            >
-              {post.comment}
-            </p>
-            {post.comment && post.comment.length > 45 && (
-              <button
-                className="read-more"
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? "閉じる" : "全文を読む"}
-              </button>
-            )}
-          </>
-        )}
-
         {/* コメント欄。自分のコメントは右（mine）、他の人のコメントは左（other） */}
         {activeAction === "comment" && (
           <div className="comments-panel">
@@ -322,6 +341,7 @@ export default function Home({
   onMap,
   onCreate,
   accountName,
+  accountId,
 }) {
   // 絞り込みの選択状態。"all" は「絞り込まない」
   const [ratingFilter, setRatingFilter] = useState("all");
@@ -329,6 +349,51 @@ export default function Home({
   const [locationFilter, setLocationFilter] = useState("all");
   // 投稿IDごとの市区町村名。例: { "投稿ID": "渋谷区" }
   const [cityByPost, setCityByPost] = useState({});
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const readStorageKey = `moglog_read_comments_v3_${accountId || "guest"}`;
+  const [readCommentIds, setReadCommentIds] = useState(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(readStorageKey) || "[]"));
+    } catch {
+      return new Set();
+    }
+  });
+
+  useEffect(() => {
+    try {
+      setReadCommentIds(
+        new Set(JSON.parse(localStorage.getItem(readStorageKey) || "[]")),
+      );
+    } catch {
+      setReadCommentIds(new Set());
+    }
+  }, [readStorageKey]);
+
+  useEffect(() => {
+    localStorage.setItem(readStorageKey, JSON.stringify([...readCommentIds]));
+  }, [readCommentIds, readStorageKey]);
+
+  const markPostCommentsAsRead = (postId) => {
+    const target = posts.find((post) => post.id === postId);
+    if (!target) return;
+    setReadCommentIds((current) => {
+      const next = new Set(current);
+      target.comments
+        .filter((item) => item.userId && item.userId !== accountId)
+        .forEach((item) => item.id && next.add(item.id));
+      return next;
+    });
+  };
+
+  const markCommentAsRead = (commentId) => {
+    if (!commentId) return;
+    setReadCommentIds((current) => {
+      if (current.has(commentId)) return current;
+      const next = new Set(current);
+      next.add(commentId);
+      return next;
+    });
+  };
 
   // 「人」の選択肢: 投稿に出てくる表示名を重複なしで並べる（先頭は「すべての人」）
   // posts が変わったときだけ作り直す（useMemo）
@@ -377,14 +442,125 @@ export default function Home({
       (locationFilter === "all" || cityByPost[post.id] === locationFilter),
   );
 
+  // 自分の投稿に付いた、他の人のコメントを通知として表示する
+  const notifications = useMemo(
+    () =>
+      posts
+        .filter(
+          (post) =>
+            post.userId === accountId ||
+            post.comments.some((item) => item.userId === accountId),
+        )
+        .flatMap((post) =>
+          post.comments
+            .filter((item) => item.userId !== accountId)
+            .map((item) => ({
+              commentId: item.id,
+              postId: post.id,
+              commenterName: item.name,
+              commentText: item.text,
+              createdAt: item.createdAt,
+            })),
+        ),
+    [posts, accountId],
+  );
+  const unreadNotifications = notifications.filter(
+    (notification) =>
+      notification.commentId && !readCommentIds.has(notification.commentId),
+  );
+
+  const formatNotificationTime = (createdAt) => {
+    if (!createdAt) return "";
+    const date = new Date(createdAt);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("ja-JP", {
+      month: "numeric",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const scrollToPost = (postId, commentId) => {
+    markCommentAsRead(commentId);
+    setRatingFilter("all");
+    setPeopleFilter("all");
+    setLocationFilter("all");
+    setNotificationsOpen(false);
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById(`post-${postId}`)?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      });
+    });
+  };
+
   return (
     <main className="home-screen">
       <Header
         title="もぐろぐ"
         right={
-          <button className="create-button" onClick={onCreate}>
-            ＋ 投稿
-          </button>
+          <div className="home-header-actions">
+            <button
+              className="create-button notification-button"
+              type="button"
+              aria-expanded={notificationsOpen}
+              onClick={() => setNotificationsOpen((open) => !open)}
+            >
+              通知
+              {unreadNotifications.length > 0 && (
+                <span className="notification-badge">
+                  {unreadNotifications.length}
+                </span>
+              )}
+            </button>
+            <button className="create-button" onClick={onCreate}>
+              ＋ 投稿
+            </button>
+
+            {notificationsOpen && (
+              <div className="notification-panel">
+                <b className="notification-title">通知</b>
+                {unreadNotifications.length === 0 ? (
+                  <p className="notification-empty">未読の通知はありません</p>
+                ) : (
+                  unreadNotifications.map((notification, index) => (
+                    <button
+                      className="notification-item"
+                      type="button"
+                      key={
+                        notification.commentId ||
+                        `${notification.postId}-${index}`
+                      }
+                      onClick={() =>
+                        scrollToPost(
+                          notification.postId,
+                          notification.commentId,
+                        )
+                      }
+                    >
+                      <span>
+                        {notification.commenterName}からコメントされました！
+                      </span>
+                      {notification.commentText && (
+                        <span className="notification-comment-text">
+                          「{notification.commentText}」
+                        </span>
+                      )}
+                      {notification.createdAt && (
+                        <small className="notification-time">
+                          {formatNotificationTime(notification.createdAt)}
+                        </small>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
         }
       />
 
@@ -440,6 +616,7 @@ export default function Home({
             onProfile={onProfile}
             onMap={onMap}
             accountName={accountName}
+            onCommentsOpened={markPostCommentsAsRead}
           />
         ))}
       </div>

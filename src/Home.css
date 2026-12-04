@@ -38,6 +38,82 @@
   min-height: 100vh;
 }
 
+/* 通知ボタン用にヘッダー右側を広く取る */
+.home-screen .topbar {
+  grid-template-columns: 70px 1fr 150px;
+}
+.home-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  position: relative;
+}
+.notification-button {
+  position: relative;
+}
+.notification-badge {
+  position: absolute;
+  right: -5px;
+  top: -7px;
+  min-width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #ef7e7e;
+  color: white;
+  border: 2px solid white;
+  font-size: 9px;
+  line-height: 1;
+}
+.notification-panel {
+  position: fixed;
+  top: 58px;
+  right: 10px;
+  width: min(280px, calc(100vw - 20px));
+  max-height: 320px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #edf1f1;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(78, 123, 133, 0.18);
+  padding: 10px;
+  z-index: 40;
+}
+.notification-title {
+  display: block;
+  padding: 4px 6px 8px;
+  color: #4d5d64;
+  font-size: 13px;
+}
+.notification-empty {
+  margin: 4px 6px 8px;
+  color: #71858b;
+  font-size: 12px;
+}
+.notification-item {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid #edf2f2;
+  background: white;
+  color: #4d5d64;
+  padding: 12px 6px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.notification-item:active {
+  background: #fff4e7;
+}
+.notification-time {
+  color: #91a0a5;
+  font-size: 10px;
+}
+
 /* 絞り込み欄: 星評価・人・市のセレクトを横一列に並べる */
 .filters {
   display: flex;
@@ -87,8 +163,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 8px;
+  padding: 7px 20px;
 }
+
 /* 投稿者のアイコンと名前。押すとプロフィールのモーダルが開く */
 .author-button {
   border: 0;
@@ -117,6 +194,12 @@
   color: #66818a;
   font-weight: 900;
 }
+
+.post-date {
+  font-size: 12px;
+  color: #888;
+}
+
 /* 星評価（⭐️ 4.5）: オレンジ系の文字で、折り返さず1行に収める */
 .stars {
   color: #f5a44f;
@@ -124,6 +207,12 @@
 
   font-size: 20px;
   letter-spacing: -1px;
+}
+
+.post-divider {
+  border: 0;
+  border-top: 2px solid #edf2f2;
+  margin: 0;
 }
 
 /* ───────────────────────────────────────────────────────────
@@ -137,6 +226,21 @@
   background: #edf4f4;
   position: relative;
   overflow: hidden;
+/* 投稿者の下、写真の上に本文を表示する */
+.post-caption {
+  padding: 10px 10px;
+}
+.post-caption p {
+  margin: 3px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #000000;
+}
+
+/* 写真の枠: カード幅いっぱいに広げる。読み込み中は薄い灰色の背景が見える */
+.post-photo {
+  width: 100%;
+  background: #ffff;
 }
 
 /* 写真を横に並べる部分 */
@@ -264,37 +368,11 @@
  *    アクションバーの下のエリア。普通は投稿のコメント本文を表示し、
  *    💬や📍を押すと、コメント欄や地図に切り替わる。
  * ─────────────────────────────────────────────────────────── */
-.post-detail {
-  min-height: 62px;
-  padding: 7px 8px 9px;
-}
-.post-detail p {
-  margin: 3px 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: #000000;
-}
-/* 本文は通常2行までにして、あふれた分は「…」で省略する */
+
 .photo-comment {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-/* 「全文を読む」を押して expanded が付いたときは、制限を外して全文を表示する */
-.photo-comment.expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-}
-/* 「全文を読む／閉じる」の文字ボタン */
-.read-more {
-  border: 0;
-  background: transparent;
-  padding: 2px 0;
-  color: var(--orange-deep);
-  font-size: 10px;
+  display:block;
+  overflow: visible;
+  text-align: left;
 }
 
 /* ───────────────────────────────────────────────────────────
@@ -441,4 +519,12 @@
   .post-card {
     border-radius: 18px;
   }
+}
+
+/* 通知一覧に表示するコメント本文を読みやすくするスタイル */
+.notification-comment-text {
+  color: #52666d;
+  font-size: 11px;
+  line-height: 1.5;
+  word-break: break-word;
 }
