@@ -249,6 +249,18 @@ export async function fetchFollowing() {
   }));
 }
 
+// 自分が送信したフォロー申請の一覧（まだ承認されていないもの）
+export async function fetchPendingFollowing() {
+  const me = await getMe();
+  const { data, error } = await supabase
+    .from("follows")
+    .select("followee:profiles!followee_id(id)")
+    .eq("follower_id", me.id)
+    .eq("status", "pending");
+  if (error) throw error;
+  return data.map((r) => r.followee.id);
+}
+
 // 自分をフォローしている人（フォロワー）の一覧（承認済みのみ）
 export async function fetchFollowers() {
   const me = await getMe();
@@ -309,6 +321,30 @@ export async function sendFollowRequest(userCode) {
     throw iError;
   }
   return `${target.display_name}さんに友達申請を送りました`;
+}
+
+// フォロワー一覧からフォローバックの申請を送る
+export async function followBackRemote(followeeId) {
+  const me = await getMe();
+  const { error } = await supabase
+    .from("follows")
+    .insert({ follower_id: me.id, followee_id: followeeId });
+  if (error) {
+    if (error.code === "23505") throw new Error("すでに申請済み、またはフォロー中です");
+    throw error;
+  }
+}
+
+// フォローバックの未承認リクエストを取り消す
+export async function cancelFollowBackRemote(followeeId) {
+  const me = await getMe();
+  const { error } = await supabase
+    .from("follows")
+    .delete()
+    .eq("follower_id", me.id)
+    .eq("followee_id", followeeId)
+    .eq("status", "pending");
+  if (error) throw error;
 }
 
 // 受け取った申請に返事をする
