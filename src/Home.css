@@ -141,6 +141,75 @@
   padding: 8px 10px;
 }
 
+/* 星評価のプルダウン全体 */
+.rating-filter {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 星評価の選択ボタン */
+.rating-filter-button {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: white;
+  color: #66777f;
+  padding: 8px 10px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 右端の下向き三角 */
+.rating-filter-button span {
+  float: right;
+  margin-left: 4px;
+  font-size: 10px;
+}
+
+/* 星評価の選択肢一覧 */
+.rating-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 100%;
+  min-width: 130px;
+  max-height: 280px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 5px 15px rgba(78, 123, 133, 0.15);
+  padding: 8px;
+  z-index: 30;
+}
+
+/* 各評価のチェックボックス */
+.rating-dropdown label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 5px;
+  color: #66777f;
+  font-size: 13px;
+}
+
+/* 閉じるボタン */
+.rating-close-button {
+  width: 100%;
+  margin-top: 5px;
+  padding: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff0df;
+  color: #9b7048;
+  font-size: 12px;
+}
+
 /* ───────────────────────────────────────────────────────────
  * 2. 投稿一覧とカード
  * ─────────────────────────────────────────────────────────── */

@@ -289,7 +289,8 @@ export default function Home({
   accountId,
 }) {
   // 絞り込みの選択状態。"all" は「絞り込まない」
-  const [ratingFilter, setRatingFilter] = useState("all");
+  const [ratingFilters, setRatingFilters] = useState([]);
+  const [ratingDropdownOpen, setRatingDropdownOpen] = useState(false);
   const [peopleFilter, setPeopleFilter] = useState("all");
   const [locationFilter, setLocationFilter] = useState("all");
   // 投稿IDごとの市区町村名
@@ -379,7 +380,7 @@ export default function Home({
   // 3つの条件をすべて満たす投稿だけを残す
   const filtered = posts.filter(
     (post) =>
-      (ratingFilter === "all" || post.rating === Number(ratingFilter)) &&
+      (ratingFilters.length === 0 || ratingFilters.includes(Number(post.rating))) &&
       (peopleFilter === "all" || post.name === peopleFilter) &&
       (locationFilter === "all" || cityByPost[post.id] === locationFilter),
   );
@@ -426,7 +427,7 @@ export default function Home({
   // 通知を押したら、その投稿までスクロールする
   const scrollToPost = (postId, commentId) => {
     markCommentAsRead(commentId);
-    setRatingFilter("all");
+    setRatingFilters([]);
     setPeopleFilter("all");
     setLocationFilter("all");
     setNotificationsOpen(false);
@@ -509,18 +510,59 @@ export default function Home({
 
       {/* ── 絞り込み欄: 星評価 / 人 / 市 ── */}
       <div className="filters">
-        <select
-          value={ratingFilter}
-          onChange={(event) => setRatingFilter(event.target.value)}
-          aria-label="星評価で絞り込み"
-        >
-          <option value="all">すべての星</option>
-          {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5, 0].map((rating) => (
-            <option key={rating} value={rating}>
-              {rating === 0 ? "0 ★" : `${rating} ★`}
-            </option>
-          ))}
-        </select>
+        {/* 星評価：複数選択可能 */}
+        <div className="rating-filter">
+          {/* 選択状態を表示するボタン */}
+          <button
+            type="button"
+            className="rating-filter-button"
+            onClick={() => setRatingDropdownOpen((open) => !open)}
+            aria-expanded={ratingDropdownOpen}
+          >
+            ⭐ 星評価：
+            {ratingFilters.length === 0
+              ? "すべて"
+              : ratingFilters
+                  .sort((a, b) => b - a)
+                  .map((rating) => `${rating}★`)
+                  .join("、")}
+            <span>▼</span>
+          </button>
+
+          {/* ボタンを押すと選択肢を表示 */}
+          {ratingDropdownOpen && (
+            <div className="rating-dropdown">
+              {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5, 0].map((rating) => (
+                <label key={rating}>
+                  <input
+                    type="checkbox"
+                    checked={ratingFilters.includes(rating)}
+                    onChange={() => {
+                      if (ratingFilters.includes(rating)) {
+                        setRatingFilters(
+                          ratingFilters.filter((item) => item !== rating),
+                        );
+                      } else {
+                        setRatingFilters([...ratingFilters, rating]);
+                      }
+                    }}
+                  />
+                  {rating}★
+                </label>
+              ))}
+
+              <button
+                type="button"
+                className="rating-close-button"
+                onClick={() => setRatingDropdownOpen(false)}
+              >
+                閉じる
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* 人で絞り込み */}
         <select
           value={peopleFilter}
           onChange={(event) => setPeopleFilter(event.target.value)}
@@ -532,6 +574,8 @@ export default function Home({
             </option>
           ))}
         </select>
+
+        {/* 市で絞り込み */}
         <select
           value={locationFilter}
           onChange={(event) => setLocationFilter(event.target.value)}
