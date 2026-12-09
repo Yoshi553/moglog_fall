@@ -1515,7 +1515,11 @@ function App() {
           onClose={() => setProfileDetailPost(null)}
           onComment={addComment}
           accountName={account?.name}
-          onSave={toggleSave}
+          onSave={(id) => {
+            const target = posts.find((post) => post.id === id);
+            toggleSave(id);
+            if (target?.saved) setProfileDetailPost(null);
+          }}
         />
       )}
       {toast && <div className="toast">{toast}</div>}

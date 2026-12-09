@@ -378,7 +378,7 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
                   {/* 申請者の名前の最初の文字をアイコンとして表示する。 */}
                   <span
                     className="small-avatar"
-                    onClick={() => onOpenProfile(item.id)}
+                    onClick={() => onOpenProfile(item)}
                     style={{ cursor: "pointer" }}
                   >
                     {item.name[0]}
