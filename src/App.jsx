@@ -344,6 +344,8 @@ function ProfileSetup({ account, onSave }) {
  */
 function CreatePost({ account, onCancel, onCreate }) {
   const [images, setImages] = useState([]); // 圧縮済みの写真（data URL）
+  const [previewIndex, setPreviewIndex] = useState(0); // プレビュー中の写真番号
+  const [touchStartX, setTouchStartX] = useState(null); // スワイプ開始位置
   const [location, setLocation] = useState(""); // 店名
   const [city, setCity] = useState(""); // 市区町村
   const [rating, setRating] = useState(0); // 星評価（0〜5、0.5刻み）
@@ -480,11 +482,31 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     // すべての写真を画面に反映する
     setImages((prevImages) => prevImages.concat(compressedImages));
+    setPreviewIndex(0);
+  };
+
+  const previewCount = images.length;
+  const currentPreview =
+    previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
+
+  // スマホで左右にスワイプしたときに、隣の写真へ切り替える
+  const handlePreviewTouchStart = (event) => {
+    setTouchStartX(event.touches[0].clientX);
+  };
+
+  const handlePreviewTouchEnd = (event) => {
+    if (touchStartX == null) return;
+    const diff = event.changedTouches[0].clientX - touchStartX;
+    if (diff <= -40) {
+      setPreviewIndex((prev) => Math.min(prev + 1, images.length - 1));
+    } else if (diff >= 40) {
+      setPreviewIndex((prev) => Math.max(prev - 1, 0));
+    }
+    setTouchStartX(null);
   };
 
   // 「投稿する」を押したときの処理。写真がなければ何もしない
   // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
-  // 「投稿する」を押したときの処理
   const submit = () => {
     if (images.length === 0) return;
 
@@ -511,24 +533,90 @@ function CreatePost({ account, onCancel, onCreate }) {
       <Header title="投稿作成" onBack={onCancel} />
       <section className="create-form">
         {/* 写真の選択。選ぶとプレビューに切り替わる */}
-        <label className="photo-picker">
+        <div className="photo-picker">
           {images.length > 0 ? (
-            images.map((image, index) => (
-              <img key={index} src={image} alt={`選択した写真${index + 1}`} />
-            ))
-          ) : (
             <>
+              <div
+                className="image-slider"
+                onTouchStart={handlePreviewTouchStart}
+                onTouchEnd={handlePreviewTouchEnd}
+              >
+                {images.map((image, index) => (
+                  <img
+                    key={index}
+                    src={image}
+                    alt={`選択した写真${index + 1}`}
+                    className={`slider-image ${
+                      index === previewIndex ? "active" : ""
+                    }`}
+                  />
+                ))}
+              </div>
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="slider-arrow slider-arrow-prev"
+                    onClick={() =>
+                      setPreviewIndex((prev) => Math.max(prev - 1, 0))
+                    }
+                    aria-label="前の写真"
+                    disabled={previewIndex === 0}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    className="slider-arrow slider-arrow-next"
+                    onClick={() =>
+                      setPreviewIndex((prev) =>
+                        Math.min(prev + 1, images.length - 1),
+                      )
+                    }
+                    aria-label="次の写真"
+                    disabled={previewIndex === images.length - 1}
+                  >
+                    ›
+                  </button>
+                  <div className="slider-indicator">
+                    {previewIndex + 1} / {images.length}
+                  </div>
+                  <div className="slider-dots">
+                    {images.map((_, index) => (
+                      <button
+                        type="button"
+                        key={index}
+                        className={index === previewIndex ? "active" : ""}
+                        onClick={() => setPreviewIndex(index)}
+                        aria-label={`${index + 1}枚目の写真`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+              <label className="add-photos-button">
+                ＋ 写真を追加
+                <input
+                  type="file"
+                  accept="image/*,.heic,.heif"
+                  multiple
+                  onChange={chooseImage}
+                />
+              </label>
+            </>
+          ) : (
+            <label className="photo-picker-empty">
               <span>📷</span>
               <b>写真を選ぶ</b>
-            </>
+              <input
+                type="file"
+                accept="image/*,.heic,.heif"
+                multiple
+                onChange={chooseImage}
+              />
+            </label>
           )}
-          <input
-            type="file"
-            accept="image/*,.heic,.heif"
-            multiple
-            onChange={chooseImage}
-          />
-        </label>
+        </div>
         <label>
           店名（任意）
           <input

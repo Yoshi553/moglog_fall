@@ -383,26 +383,133 @@ button {
 .photo-picker {
   width: 100%;
   height: 220px;
-  border: 2px dashed #b9dde5 !important;
+  border: 2px dashed #b9dde5;
   border-radius: 18px;
   background: #effafa;
-  display: flex !important;
+  display: flex;
   align-items: center;
   justify-content: center;
   color: #72a6b1;
   overflow: hidden;
+  position: relative;
+  margin-bottom: 16px;
 }
-.photo-picker span {
-  font-size: 42px;
-}
-/* ファイル選択の本体の入力欄は隠し、枠全体をボタンとして使う */
-.photo-picker input {
-  display: none;
-}
-.photo-picker img {
+.photo-picker-empty {
   width: 100%;
   height: 100%;
-  object-fit: cover; /* 枠いっぱいに、縦横比を保ったまま切り抜いて表示 */
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 !important;
+  cursor: pointer;
+}
+.photo-picker-empty span {
+  font-size: 42px;
+}
+.photo-picker-empty input,
+.add-photos-button input {
+  display: none;
+}
+.image-slider {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  touch-action: pan-y;
+}
+.slider-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #edf5f6;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+.slider-image.active {
+  opacity: 1;
+}
+.slider-indicator {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  min-width: 48px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: rgba(35, 51, 57, 0.68);
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.slider-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #52666d;
+  font-size: 28px;
+  line-height: 28px;
+  box-shadow: 0 2px 8px rgba(43, 75, 82, 0.16);
+}
+.slider-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.slider-arrow-prev {
+  left: 8px;
+}
+.slider-arrow-next {
+  right: 8px;
+}
+.slider-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  background: rgba(35, 51, 57, 0.38);
+}
+.slider-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+}
+.slider-dots button.active {
+  background: white;
+  transform: scale(1.35);
+}
+.add-photos-button {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  display: block;
+  margin: 0 !important;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #ed8648;
+  padding: 7px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(43, 75, 82, 0.12);
+  cursor: pointer;
 }
 
 /* 星評価の選択エリア */
