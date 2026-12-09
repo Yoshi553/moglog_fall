@@ -63,11 +63,45 @@ import {
  * 2. 小さな表示部品
  * ─────────────────────────────────────────────────────────── */
 
-/* 星評価を「⭐️ 数値」の形で表示する（SavedPostModal で使用） */
-function Stars({ value, size = "normal" }) {
+/* 星評価を「⭐️」の形で表示する（SavedPostModal で使用） */
+
+/* 星による評価表示 */
+function Stars({ value }) {
+  // 評価を0〜5の範囲に制限し、0.5単位に丸める
+  const rating = Math.max(
+  0,
+  Math.min(5, Math.round(Number(value ?? 0) * 2) / 2)
+);
+
+  // 星の画像
+  const starImages = {
+    full: "/image/star-full.png",
+    half: "/image/star-half.png",
+    empty: "/image/star-empty.png",
+  };
+
   return (
-    <span className={`stars ${size}`} aria-label={`評価 ${value}`}>
-      ⭐️ {value}
+    <span className="stars" aria-label={`評価 ${rating}`}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const remaining = rating - i;
+
+        // 星の種類を判定
+        const type =
+          remaining >= 1 ? "full" :
+          remaining >= 0.5 ? "half" :
+          "empty";
+
+        return (
+          <img
+            key={i}
+            src={starImages[type]}
+            alt=""
+            className="star-icon"
+          />
+        );
+      })}
+
+      <span className="star-value">{rating.toFixed(1)}</span>
     </span>
   );
 }

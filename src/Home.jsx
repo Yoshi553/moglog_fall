@@ -48,11 +48,42 @@ function Header({ title, right, onBack }) {
   );
 }
 
-/* 星表示 */
+/* 星⭐️表示 */
+
+/* 星による評価表示 */
 function Stars({ value }) {
+  const rating = Math.max(
+    0,
+    Math.min(5, Math.round(Number(value ?? 0) * 2) / 2)
+  );
+
+  const starImages = {
+    full: "/image/star-full.png",
+    half: "/image/star-half.png",
+    empty: "/image/star-empty.png",
+  };
+
   return (
-    <span className="stars" aria-label={`評価 ${value}`}>
-      ⭐️ {value}
+    <span className="stars" aria-label={`評価 ${rating}`}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const remaining = rating - i;
+
+        const type =
+          remaining >= 1 ? "full" :
+          remaining >= 0.5 ? "half" :
+          "empty";
+
+        return (
+          <img
+            key={i}
+            src={starImages[type]}
+            alt=""
+            className="star-icon"
+          />
+        );
+      })}
+
+      <span className="star-value">{rating.toFixed(1)}</span>
     </span>
   );
 }
