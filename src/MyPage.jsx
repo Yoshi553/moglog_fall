@@ -80,7 +80,7 @@ function Header({ title, onLogout }) {
  * ・フォロー解除
  * ・フォロワー削除
  */
-export function SocialListModal({ type, onClose }) {
+export function SocialListModal({ type, onClose, onOpenProfile }) {
   // 友達追加フォームやフォロー申請一覧を表示するかどうか。
   // true：表示する、false：表示しない。
   const [searchOpen, setSearchOpen] = useState(false);
@@ -372,10 +372,22 @@ export function SocialListModal({ type, onClose }) {
                 // keyには申請のIDを設定する。
                 <div className="friend-request-row" key={item.id}>
                   {/* 申請者の名前の最初の文字をアイコンとして表示する。 */}
-                  <span className="small-avatar">{item.name[0]}</span>
+                  <span
+                    className="small-avatar"
+                    onClick={() => onOpenProfile(item.id)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {item.name[0]}
+                  </span>
 
                   {/* 申請者の名前を表示する。 */}
-                  <b>{item.name}</b>
+                  <button
+                    type="button"
+                    className="social-name-button"
+                    onClick={() => onOpenProfile(item)}
+                  >
+                    {item.name}
+                  </button>
 
                   {/* 許可ボタン。クリックすると申請を許可する。 */}
                   <button
@@ -412,10 +424,22 @@ export function SocialListModal({ type, onClose }) {
                   className={`social-item-main ${type === "follower" ? "follower-item-main" : ""}`}
                 >
                   {/* ユーザー名の最初の文字をアイコンとして表示する。 */}
-                  <span className="small-avatar">{person.name[0]}</span>
+                  <span
+                    className="small-avatar"
+                    onClick={() => onOpenProfile(person)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {person.name[0]}
+                  </span>
 
-                  {/* ユーザー名を表示する。 */}
-                  <b>{person.name}</b>
+                  {/* ユーザー名をクリックするとプロフィールを開く。 */}
+                  <button
+                    type="button"
+                    className="social-name-button"
+                    onClick={() => onOpenProfile(person)}
+                  >
+                    {person.name}
+                  </button>
 
                   {type === "follow" ? (
                     // 自分がフォローしているユーザーの場合。
@@ -435,9 +459,7 @@ export function SocialListModal({ type, onClose }) {
                               ? "requested"
                               : ""
                           }`}
-                          disabled={
-                            followBackLoadingId === person.id
-                          }
+                          disabled={followBackLoadingId === person.id}
                           onClick={() => toggleFollowBack(person)}
                         >
                           {followBackLoadingId === person.id

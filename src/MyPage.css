@@ -202,7 +202,7 @@
 }
 
 .social-counts button.notify {
-  border: 2px solid orange;
+   background: white;
 }
 
 /* ───────────────────────────────────────────────────────────
@@ -822,4 +822,20 @@
   background: #edf8fa;
   border-radius: 12px;
   padding: 5px 8px;
+}
+
+/* フォロー・フォロワー一覧のユーザー名 */
+.social-name-button {
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
+  appearance: none;
 }
