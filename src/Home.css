@@ -517,6 +517,7 @@
   padding: 8px 10px;
   font-size: 11px;
   line-height: 1.45;
+  text-align: left;
 }
 /* 自分の吹き出し: 薄いオレンジ。右下の角だけ小さくする */
 .chat-row.mine .chat-bubble {
