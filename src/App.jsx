@@ -69,9 +69,9 @@ import {
 function Stars({ value }) {
   // 評価を0〜5の範囲に制限し、0.5単位に丸める
   const rating = Math.max(
-  0,
-  Math.min(5, Math.round(Number(value ?? 0) * 2) / 2)
-);
+    0,
+    Math.min(5, Math.round(Number(value ?? 0) * 2) / 2),
+  );
 
   // 星の画像
   const starImages = {
@@ -87,17 +87,10 @@ function Stars({ value }) {
 
         // 星の種類を判定
         const type =
-          remaining >= 1 ? "full" :
-          remaining >= 0.5 ? "half" :
-          "empty";
+          remaining >= 1 ? "full" : remaining >= 0.5 ? "half" : "empty";
 
         return (
-          <img
-            key={i}
-            src={starImages[type]}
-            alt=""
-            className="star-icon"
-          />
+          <img key={i} src={starImages[type]} alt="" className="star-icon" />
         );
       })}
 
@@ -371,7 +364,6 @@ function CreatePost({ account, onCancel, onCreate }) {
   };
 
   // 写真が選ばれたときの処理
-  // 写真が選ばれたときの処理
   const chooseImage = async (event) => {
     const files = Array.from(event.target.files);
     if (files.length === 0) return;
@@ -521,7 +513,10 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     const croppedImages = await Promise.all(
       images.map((image, index) =>
-        cropPostImage(image, cropPositions[index] || { x: 50, y: 50, scale: 1 }),
+        cropPostImage(
+          image,
+          cropPositions[index] || { x: 50, y: 50, scale: 1 },
+        ),
       ),
     );
 
@@ -587,7 +582,10 @@ function CreatePost({ account, onCancel, onCreate }) {
       if (pinchStartDistance.current) {
         const nextScale = Math.max(
           1,
-          Math.min(3, pinchStartScale.current * (distance / pinchStartDistance.current)),
+          Math.min(
+            3,
+            pinchStartScale.current * (distance / pinchStartDistance.current),
+          ),
         );
         setCropPositions((prev) =>
           prev.map((position, i) =>
@@ -609,11 +607,17 @@ function CreatePost({ account, onCancel, onCreate }) {
               ...position,
               x: Math.max(
                 0,
-                Math.min(100, cropDrag.startPosition.x - (dx / rect.width) * 100),
+                Math.min(
+                  100,
+                  cropDrag.startPosition.x - (dx / rect.width) * 100,
+                ),
               ),
               y: Math.max(
                 0,
-                Math.min(100, cropDrag.startPosition.y - (dy / rect.height) * 100),
+                Math.min(
+                  100,
+                  cropDrag.startPosition.y - (dy / rect.height) * 100,
+                ),
               ),
             }
           : position,
@@ -631,7 +635,9 @@ function CreatePost({ account, onCancel, onCreate }) {
   const setCropScale = (index, scale) => {
     setCropPositions((prev) =>
       prev.map((position, i) =>
-        i === index ? { ...position, scale: Math.max(1, Math.min(3, Number(scale))) } : position,
+        i === index
+          ? { ...position, scale: Math.max(1, Math.min(3, Number(scale))) }
+          : position,
       ),
     );
   };
@@ -656,104 +662,99 @@ function CreatePost({ account, onCancel, onCreate }) {
     <main className="create-screen">
       <Header title="投稿作成" onBack={onCancel} />
       <section className="create-form">
-        {/* 写真の選択。選ぶとプレビューに切り替わる */}
-        <div className="photo-picker">
-          {images.length > 0 ? (
-            <>
-              <div
-                className="image-slider"
-                onTouchStart={handlePreviewTouchStart}
-                onTouchEnd={handlePreviewTouchEnd}
-              >
-                {images.map((image, index) => (
-                  <div className="image-crop-container" key={index}>
-                    <img
+        {/* 写真の選択。0枚のときは「写真を選ぶ」の枠を1つだけ、選んだあとはスライダーを出す */}
+        {images.length === 0 ? (
+          <label className="photo-picker photo-picker-empty">
+            <span>📷</span>
+            <b>写真を選ぶ（複数選択可能）</b>
+            <input
+              type="file"
+              accept="image/*,.heic,.heif"
+              multiple
+              onChange={chooseImage}
+            />
+          </label>
+        ) : (
+          <div className="photo-picker">
+            <div
+              className="image-slider"
+              onTouchStart={handlePreviewTouchStart}
+              onTouchEnd={handlePreviewTouchEnd}
+            >
+              {images.map((image, index) => (
+                <div className="image-crop-container" key={index}>
+                  <img
+                    src={image}
+                    alt={`選択した写真${index + 1}`}
+                    className={`slider-image ${
+                      index === previewIndex ? "active" : ""
+                    }`}
+                    style={{
+                      objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
+                      transform: `scale(${cropPositions[index]?.scale || 1})`,
+                      transformOrigin: `${cropPositions[index]?.x || 50}% ${cropPositions[index]?.y || 50}%`,
+                    }}
+                  />
+                  {index === previewIndex && (
+                    <div
+                      className="crop-overlay"
+                      onPointerDown={(event) =>
+                        handleCropPointerDown(event, index)
+                      }
+                      onPointerMove={handleCropPointerMove}
+                      onPointerUp={handleCropPointerUp}
+                      onPointerCancel={handleCropPointerUp}
+                      onWheel={(event) => handleCropWheel(event, index)}
+                      title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
+                    ></div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="slider-arrow slider-arrow-prev"
+                  onClick={() =>
+                    setPreviewIndex((prev) => Math.max(prev - 1, 0))
+                  }
+                  aria-label="前の写真"
+                  disabled={previewIndex === 0}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="slider-arrow slider-arrow-next"
+                  onClick={() =>
+                    setPreviewIndex((prev) =>
+                      Math.min(prev + 1, images.length - 1),
+                    )
+                  }
+                  aria-label="次の写真"
+                  disabled={previewIndex === images.length - 1}
+                >
+                  ›
+                </button>
+                <div className="slider-indicator">
+                  {previewIndex + 1} / {images.length}
+                </div>
+                <div className="slider-dots">
+                  {images.map((_, index) => (
+                    <button
+                      type="button"
                       key={index}
-                      src={image}
-                      alt={`選択した写真${index + 1}`}
-                      className={`slider-image ${
-                        index === previewIndex ? "active" : ""
-                      }`}
-                      style={{
-                        objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
-                        transform: `scale(${cropPositions[index]?.scale || 1})`,
-                        transformOrigin: `${cropPositions[index]?.x || 50}% ${cropPositions[index]?.y || 50}%`,
-                      }}
+                      className={index === previewIndex ? "active" : ""}
+                      onClick={() => setPreviewIndex(index)}
+                      aria-label={`${index + 1}枚目の写真`}
                     />
-                    {index === previewIndex && (
-                      <div
-                        className="crop-overlay"
-                        onPointerDown={(event) =>
-                          handleCropPointerDown(event, index)
-                        }
-                        onPointerMove={handleCropPointerMove}
-                        onPointerUp={handleCropPointerUp}
-                        onPointerCancel={handleCropPointerUp}
-                        onWheel={(event) => handleCropWheel(event, index)}
-                        title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
-                      >
-                        <span className="crop-adjust-hint">ドラッグで範囲調整・ピンチで拡大縮小</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-              {images.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    className="slider-arrow slider-arrow-prev"
-                    onClick={() =>
-                      setPreviewIndex((prev) => Math.max(prev - 1, 0))
-                    }
-                    aria-label="前の写真"
-                    disabled={previewIndex === 0}
-                  >
-                    ‹
-                  </button>
-                  <button
-                    type="button"
-                    className="slider-arrow slider-arrow-next"
-                    onClick={() =>
-                      setPreviewIndex((prev) =>
-                        Math.min(prev + 1, images.length - 1),
-                      )
-                    }
-                    aria-label="次の写真"
-                    disabled={previewIndex === images.length - 1}
-                  >
-                    ›
-                  </button>
-                  <div className="slider-indicator">
-                    {previewIndex + 1} / {images.length}
-                  </div>
-                  <div className="slider-dots">
-                    {images.map((_, index) => (
-                      <button
-                        type="button"
-                        key={index}
-                        className={index === previewIndex ? "active" : ""}
-                        onClick={() => setPreviewIndex(index)}
-                        aria-label={`${index + 1}枚目の写真`}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-              <label className="add-photos-button">
-                ＋ 写真を追加
-                <input
-                  type="file"
-                  accept="image/*,.heic,.heif"
-                  multiple
-                  onChange={chooseImage}
-                />
-              </label>
-            </>
-          ) : (
-            <label className="photo-picker-empty">
-              <span>📷</span>
-              <b>写真を選ぶ（複数選択可能）</b>
+                  ))}
+                </div>
+              </>
+            )}
+            <label className="add-photos-button">
+              ＋ 写真を追加
               <input
                 type="file"
                 accept="image/*,.heic,.heif"
@@ -761,8 +762,8 @@ function CreatePost({ account, onCancel, onCreate }) {
                 onChange={chooseImage}
               />
             </label>
-          )}
-        </div>
+          </div>
+        )}
         <label>
           店名（任意）
           <input
@@ -1437,8 +1438,7 @@ async function cropPostImage(dataUrl, position = { x: 50, y: 50, scale: 1 }) {
       const scale = Math.max(1, Math.min(3, position.scale || 1));
       const sourceWidth = baseWidth / scale;
       const sourceHeight = baseHeight / scale;
-      const sourceX =
-        (image.width - sourceWidth) * ((position.x ?? 50) / 100);
+      const sourceX = (image.width - sourceWidth) * ((position.x ?? 50) / 100);
       const sourceY =
         (image.height - sourceHeight) * ((position.y ?? 50) / 100);
 
