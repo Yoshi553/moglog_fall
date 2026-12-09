@@ -283,12 +283,25 @@
   color: #888;
 }
 /* 星評価: オレンジ系の文字で、折り返さず1行に収める */
+
 .stars {
-  color: #f5a44f;
-  white-space: nowrap;
-  font-size: 20px;
-  letter-spacing: -1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
+
+.star-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.star-value {
+  margin-left: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 
 /* ───────────────────────────────────────────────────────────
  * 4. 写真（スライダー）
