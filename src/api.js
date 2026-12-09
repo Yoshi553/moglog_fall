@@ -266,15 +266,25 @@ export async function toggleSaveRemote(postId, nextSaved) {
 export async function addCommentRemote(postId, text) {
   const me = await getMe();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("comments")
     .insert({
       post_id: postId,
       user_id: me.id,
       body: text,
-    });
+    })
+    .select("id, user_id, body, created_at, commenter:profiles!user_id(display_name)")
+    .single();
 
   if (error) throw error;
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    name: data.commenter?.display_name || "ユーザー",
+    text: data.body,
+    createdAt: data.created_at,
+  };
 }
 
 /* ───────────────────────────────────────────────────────────

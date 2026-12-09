@@ -964,7 +964,7 @@ function MapModal({ post, onClose }) {
  *   💬 … コメント一覧と入力欄 / 📍 … 地図 / 📁 … 保存・保存解除
  *   （同じボタンをもう一度押すと、本文の表示に戻る）
  */
-function SavedPostModal({ post, onClose, onComment, accountName, onSave }) {
+function SavedPostModal({ post, onClose, onComment, accountName, accountId, onSave }) {
   // 今何を表示しているか: "photo"（本文）/ "comment" / "map"
   const [activeAction, setActiveAction] = useState("photo");
   const [comment, setComment] = useState("");
@@ -1001,11 +1001,13 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave }) {
           {activeAction === "comment" && (
             <div className="comments-panel">
               {post.comments.map((item, index) => {
-                const isMine = item.name === accountName;
+                const isMine = item.userId
+                  ? item.userId === accountId
+                  : item.name === accountName;
                 return (
                   <div
                     className={`chat-row ${isMine ? "mine" : "other"}`}
-                    key={index}
+                    key={item.id || `${item.userId || item.name}-${item.createdAt || index}`}
                   >
                     <span className="chat-avatar">⚪</span>
                     <div className="chat-bubble">
@@ -1103,6 +1105,7 @@ function App() {
   );
   const [tab, setTab] = useState("home");
   const [posts, setPosts] = useState([]);
+  const postsLoadSequenceRef = useRef(0);
   const [modalPost, setModalPost] = useState(null);
   const [mapPost, setMapPost] = useState(null);
   const [savedPost, setSavedPost] = useState(null);
@@ -1111,9 +1114,12 @@ function App() {
   const [toast, setToast] = useState("");
 
   // 投稿一覧をSupabaseから読み込んで、posts に入れる
+  // 複数の再取得が重なった場合は、最後に開始した取得だけを反映する
   const loadPosts = async () => {
+    const sequence = ++postsLoadSequenceRef.current;
     try {
-      setPosts(await fetchPosts());
+      const nextPosts = await fetchPosts();
+      if (sequence === postsLoadSequenceRef.current) setPosts(nextPosts);
     } catch (e) {
       console.log("load posts error:", e.message);
     }
@@ -1135,15 +1141,7 @@ function App() {
   useEffect(() => {
     if (!account) return;
 
-    const refreshPosts = async () => {
-      try {
-        setPosts(await fetchPosts());
-      } catch (e) {
-        console.log("load posts error:", e.message);
-      }
-    };
-
-    refreshPosts();
+    loadPosts();
     loadCounts();
 
     // コメントが追加されたら、すぐに投稿一覧を再取得して通知へ反映する
@@ -1152,12 +1150,12 @@ function App() {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "comments" },
-        refreshPosts,
+        loadPosts,
       )
       .subscribe();
 
     // Realtimeが使えない環境でも通知が更新されるよう、短い間隔で再取得する
-    const pollTimer = window.setInterval(refreshPosts, 5000);
+    const pollTimer = window.setInterval(loadPosts, 5000);
 
     return () => {
       window.clearInterval(pollTimer);
@@ -1243,33 +1241,28 @@ function App() {
     }
   };
 
-  // コメントを追加する。Supabaseへの保存に成功してから、画面の一覧にも足す
+  // コメントを追加する。Supabaseの実データ（ID・時刻・投稿者）で一覧に反映する
   const addComment = async (id, text) => {
+    let addedComment;
     try {
-      await addCommentRemote(id, text);
+      addedComment = await addCommentRemote(id, text);
     } catch (e) {
       console.log("comment error:", e.message);
       alert("コメントの送信に失敗しました");
       return;
     }
+
     setPosts((old) =>
-      old.map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              comments: [
-                ...p.comments,
-                {
-                  name: account.name,
-                  text,
-                  createdAt: new Date().toISOString(),
-                },
-              ],
-            }
-          : p,
-      ),
+      old.map((post) => {
+        if (post.id !== id) return post;
+
+        const comments = post.comments.some((item) => item.id === addedComment.id)
+          ? post.comments
+          : [...post.comments, addedComment];
+
+        return { ...post, comments };
+      }),
     );
-    await loadPosts();
   };
 
   // 投稿者のプロフィールモーダルを開く
@@ -1279,11 +1272,7 @@ function App() {
       post.profile
         ? post
         : {
-            ...post,
-            profile:
-              account.profile && post.userId === account.id
-                ? account.profile
-                : post.profile,
+           
           },
     );
 
@@ -1455,6 +1444,7 @@ function App() {
           onClose={() => setSavedPost(null)}
           onComment={addComment}
           accountName={account?.name}
+          accountId={account?.id}
           onSave={(id) => {
             const target = posts.find((post) => post.id === id);
             toggleSave(id);
@@ -1493,6 +1483,7 @@ function App() {
           onClose={() => setProfileDetailPost(null)}
           onComment={addComment}
           accountName={account?.name}
+          accountId={account?.id}
           onSave={(id) => {
             const target = posts.find((post) => post.id === id);
             toggleSave(id);
