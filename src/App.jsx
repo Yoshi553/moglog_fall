@@ -354,6 +354,8 @@ function CreatePost({ account, onCancel, onCreate }) {
   const [pin, setPin] = useState(null); // 地図上のピンの位置
   const [locationStatus, setLocationStatus] =
     useState("写真を選ぶと位置情報を確認できます");
+  const [cropPositions, setCropPositions] = useState([]); // 各写真の切り抜き位置 { x, y }
+  const [cropDrag, setCropDrag] = useState(null); // ドラッグ開始位置と切り抜き位置
 
   // 地図をタップ／ピンをドラッグしたときに、位置と市区町村を更新する
   const selectPosition = async (position) => {
@@ -482,6 +484,11 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     // すべての写真を画面に反映する
     setImages((prevImages) => prevImages.concat(compressedImages));
+    setCropPositions((prevPositions) =>
+      prevPositions.concat(
+        compressedImages.map(() => ({ x: 50, y: 50 })),
+      ),
+    );
     setPreviewIndex(0);
   };
 
@@ -505,10 +512,15 @@ function CreatePost({ account, onCancel, onCreate }) {
     setTouchStartX(null);
   };
 
-  // 「投稿する」を押したときの処理。写真がなければ何もしない
-  // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
-  const submit = () => {
+  // 投稿する処理（選択した切り抜き位置で写真を実際にトリミングする）
+  const submit = async () => {
     if (images.length === 0) return;
+
+    const croppedImages = await Promise.all(
+      images.map((image, index) =>
+        cropPostImage(image, cropPositions[index] || { x: 50, y: 50 }),
+      ),
+    );
 
     onCreate({
       id: `p-${Date.now()}`,
@@ -516,8 +528,8 @@ function CreatePost({ account, onCancel, onCreate }) {
       name: account.name,
       avatar: account.name[0] || "も",
       rating,
-      image: images[0],
-      images: images,
+      image: croppedImages[0],
+      images: croppedImages,
       location: location || "",
       city,
       comment,
@@ -526,6 +538,39 @@ function CreatePost({ account, onCancel, onCreate }) {
       gps,
       pin,
     });
+  };
+
+  // ポインター操作で切り抜き位置を調整するハンドラーを追加します。
+  const handleCropPointerDown = (event, index) => {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setCropDrag({
+      index,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startPosition: { ...(cropPositions[index] || { x: 50, y: 50 }) },
+    });
+  };
+
+  const handleCropPointerMove = (event) => {
+    if (!cropDrag) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = event.clientX - cropDrag.startClientX;
+    const dy = event.clientY - cropDrag.startClientY;
+    setCropPositions((prev) =>
+      prev.map((position, index) =>
+        index === cropDrag.index
+          ? {
+              x: Math.max(0, Math.min(100, cropDrag.startPosition.x - (dx / rect.width) * 100)),
+              y: Math.max(0, Math.min(100, cropDrag.startPosition.y - (dy / rect.height) * 100)),
+            }
+          : position,
+      ),
+    );
+  };
+
+  const handleCropPointerUp = (event) => {
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    setCropDrag(null);
   };
 
   return (
@@ -542,14 +587,37 @@ function CreatePost({ account, onCancel, onCreate }) {
                 onTouchEnd={handlePreviewTouchEnd}
               >
                 {images.map((image, index) => (
-                  <img
-                    key={index}
-                    src={image}
-                    alt={`選択した写真${index + 1}`}
-                    className={`slider-image ${
-                      index === previewIndex ? "active" : ""
-                    }`}
-                  />
+                  <div className="image-crop-container" key={index}>
+                    <img
+                      key={index}
+                      src={image}
+                      alt={`選択した写真${index + 1}`}
+                      className={`slider-image ${
+                        index === previewIndex ? "active" : ""
+                      }`}
+                      style={{
+                        objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
+                      }}
+                    />
+                    {index === previewIndex && (
+                      <div
+                        className="crop-overlay"
+                        onPointerDown={(event) =>
+                          handleCropPointerDown(event, index)
+                        }
+                        onPointerMove={handleCropPointerMove}
+                        onPointerUp={handleCropPointerUp}
+                        onPointerCancel={handleCropPointerUp}
+                        title="ドラッグして投稿する範囲を調整"
+                      >
+                        <div className="crop-handle top-left" />
+                        <div className="crop-handle top-right" />
+                        <div className="crop-handle bottom-left" />
+                        <div className="crop-handle bottom-right" />
+                        <span className="crop-adjust-hint">写真をドラッグして範囲を調整</span>
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
               {images.length > 1 && (
@@ -1271,6 +1339,47 @@ function App() {
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
+}
+
+/* 写真を4:3の投稿枠に切り抜く。切り抜き位置は画像全体のうち0〜100%で指定する。 */
+async function cropPostImage(dataUrl, position = { x: 50, y: 50 }) {
+  return await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const targetRatio = 4 / 3;
+      let sourceWidth = image.width;
+      let sourceHeight = image.height;
+      let sourceX = 0;
+      let sourceY = 0;
+
+      if (image.width / image.height > targetRatio) {
+        sourceWidth = image.height * targetRatio;
+        sourceX = (image.width - sourceWidth) * (position.x / 100);
+      } else {
+        sourceHeight = image.width / targetRatio;
+        sourceY = (image.height - sourceHeight) * (position.y / 100);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(sourceWidth);
+      canvas.height = Math.round(sourceHeight);
+      const context = canvas.getContext("2d");
+      context.drawImage(
+        image,
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      resolve(canvas.toDataURL("image/jpeg", 0.7));
+    };
+    image.onerror = reject;
+    image.src = dataUrl;
+  });
 }
 
 export default App;
