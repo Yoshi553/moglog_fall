@@ -709,21 +709,40 @@ button {
   color: #65757b;
   line-height: 1.7;
 }
-/* 一番下の、💬・📍・📁の3つのボタン */
+/* 一番下の、💬・📍・📁の3つのボタン。
+   各ボタンは「絵文字（上）＋ラベル（下）」の縦2段。
+   ラベルが入るので、高さは固定せず min-height にしている */
 .saved-actions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   border-top: 1px solid #f1e5d7;
 }
 .saved-actions button {
-  height: 52px;
+  min-height: 58px;
+  padding: 6px 0;
   border: 0;
   border-right: 1px solid #f1e5d7;
   background: white;
-  font-size: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
 .saved-actions button:last-child {
   border-right: 0;
+}
+/* 絵文字（上） */
+.saved-actions .action-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+/* ラベル（下）。「コメント」「場所確認」「保存」 */
+.saved-actions .action-label {
+  font-size: 11px;
+  line-height: 1.2;
+  color: #5f6f76;
+  white-space: nowrap;
 }
 /* 今開いている表示（コメント・地図）と、保存済みの📁は、オレンジの背景にする */
 .saved-actions button.active-action {
@@ -731,6 +750,12 @@ button {
 }
 .saved-actions button.active-save-action {
   background: #f7b66f;
+}
+/* オレンジの背景の上でも、ラベルが読めるよう濃い色にする */
+.saved-actions button.active-action .action-label,
+.saved-actions button.active-save-action .action-label {
+  color: #4a3320;
+  font-weight: 700;
 }
 /* 背景をクリーム色にする特別な状態（.active-surface）。1つ目で枠をつけ、2つ目で打ち消している */
 .saved-detail-modal.active-surface {
