@@ -443,6 +443,38 @@ button {
   font-size: 10px;
   pointer-events: none;
 }
+.crop-zoom-control {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(260px, calc(100% - 100px));
+  height: 34px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 8px rgba(43, 75, 82, 0.16);
+  padding: 4px 8px;
+}
+.crop-zoom-control button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #edf8fa;
+  color: #4193a4;
+  padding: 0;
+  line-height: 24px;
+  font-weight: 900;
+}
+.crop-zoom-control input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #ed8648;
+}
 .slider-image {
   position: absolute;
   inset: 0;
