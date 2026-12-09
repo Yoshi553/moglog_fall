@@ -190,7 +190,6 @@ function PostCard({
 
       <hr className="post-divider" />
 
-      {/* ── アクションバー: 💬 コメント / 📍 地図 / 📁 保存 ── */}
       <div className="post-actions">
         <button
           className={`post-action-button ${activeAction === "comment" ? "active-action" : ""}`}
@@ -203,7 +202,7 @@ function PostCard({
           }}
         >
           <span>💬</span>
-          <small>{post.comments.length}</small>
+          <small>コメント {post.comments.length}</small>
         </button>
         <button
           className={`post-action-button ${activeAction === "map" ? "active-action" : ""}`}
@@ -213,6 +212,7 @@ function PostCard({
           }
         >
           <span>📍</span>
+          <small>場所</small>
         </button>
         <button
           className={`post-action-button ${post.saved ? "saved-action" : ""}`}
@@ -220,6 +220,7 @@ function PostCard({
           onClick={() => onSave(post.id)}
         >
           <span className={post.saved ? "saved" : ""}>📁</span>
+          <small>保存</small>
         </button>
       </div>
 

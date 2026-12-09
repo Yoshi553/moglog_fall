@@ -15,7 +15,7 @@
  *         .post-author  … 上部: 投稿者（アイコン・名前）・投稿日・星評価
  *         .post-photo   … 写真（複数枚のときは横スライド）
  *         .post-caption … 本文
- *         .post-actions … 💬 コメント / 📍 地図 / 📁 保存 の3つのボタン
+ *         .post-actions … 💬 コメント / 📍 場所確認 / 📁 保存 の3つのボタン
  *         .post-detail  … 下部: コメント一覧・地図（ボタンで切り替わる）
  *
  * 【このファイルの構成】
@@ -24,7 +24,7 @@
  *   3. カード上部（投稿者・投稿日・星評価）
  *   4. 写真（スライダー）
  *   5. 本文
- *   6. アクションバー（💬 📍 📁）
+ *   6. アクションバー（💬 📍 📁）と、投稿詳細モーダルの下部ボタン
  *   7. コメント欄
  *   8. 地図表示
  *   9. PC幅での調整
@@ -311,12 +311,13 @@
 }
 
 /* ───────────────────────────────────────────────────────────
- * 6. アクションバー（💬 コメント / 📍 地図 / 📁 保存）
+ * 6. アクションバー（💬 コメント / 📍 場所確認 / 📁 保存）
  *    3つのボタンを同じ幅で横に並べ、間に区切り線を入れる。
+ *    各ボタンは「絵文字（上）＋ラベル（下）」の縦2段。
  * ─────────────────────────────────────────────────────────── */
 .post-actions {
   display: flex;
-  height: 54px;
+  height: 54px; /* 絵文字20px＋ラベル11px＋余白が収まる高さ */
   align-items: center;
   border-bottom: 1px solid #f1f4f4;
 }
@@ -328,7 +329,7 @@
   background: white;
   font-size: 19px;
 }
-/* 各ボタンの中身: 絵文字を上、小さな数字を下に縦に並べる */
+/* 各ボタンの中身: 絵文字を上、ラベルを下に縦に並べる */
 .post-action-button {
   display: flex;
   flex-direction: column;
@@ -344,11 +345,12 @@
 .post-action-button span {
   line-height: 20px;
 }
-/* 💬の下のコメント数 */
+/* 絵文字の下のラベル（コメント / 場所確認 / 保存）。折り返さず1行に収める */
 .post-action-button small {
   color: #71858b;
   font-size: 11px;
   line-height: 11px;
+  white-space: nowrap;
 }
 /* いま開いている表示（コメント・地図）のボタン: 薄いオレンジの背景と枠線 */
 .post-action-button.active-action {
@@ -370,6 +372,27 @@
   color: #f3ad63;
   border-radius: 50%;
   padding: 1px 4px;
+}
+
+/* 投稿詳細モーダル（App.jsx の SavedPostModal）の下部ボタン。
+   こちらも「絵文字（上）＋ラベル（下）」の縦2段にする。
+   ボタンの高さが固定されていてラベルが切れる場合は、
+   Common.css 側の .saved-actions button の height を auto / min-height に変える */
+.saved-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.saved-actions .action-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+.saved-actions .action-label {
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 /* ───────────────────────────────────────────────────────────
