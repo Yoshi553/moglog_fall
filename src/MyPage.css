@@ -105,6 +105,7 @@
  *    白いカードの中に、見出し・好きな食べ物・辛さ/甘さ/濃さをまとめる。
  * ─────────────────────────────────────────────────────────── */
 .mypage-screen .preference-summary {
+  order: 3;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-items: start;
