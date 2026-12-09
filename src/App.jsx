@@ -1086,6 +1086,11 @@ function App() {
           onCreate={() => setScreen("create")}
           accountName={account?.name}
           accountId={account?.id}
+          onOpenFollowRequests={() => {
+            setTab("mypage");
+            setScreen("home");
+            setSocialType("follower");
+          }}
         />
       ) : (
         <MyPage
