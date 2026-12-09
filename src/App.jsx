@@ -487,6 +487,7 @@ function CreatePost({ account, onCancel, onCreate }) {
     setPreviewIndex(0);
   };
 
+
   const previewCount = images.length;
   const currentPreview =
     previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
@@ -526,6 +527,8 @@ function CreatePost({ account, onCancel, onCreate }) {
       name: account.name,
       avatar: account.name[0] || "も",
       rating,
+      image: images[0],
+      images: images,
       image: croppedImages[0],
       images: croppedImages,
       location: location || "",
@@ -869,7 +872,7 @@ function CreatePost({ account, onCancel, onCreate }) {
  *   post … 押された投稿。post.profile に、投稿者の好みが入っている
  * ユーザーID（MG-xxxx）は他人に見せないので、表示しない。
  */
-function ProfileModal({ post, onClose }) {
+function ProfileModal({ post, posts, onClose , onOpenPost}) {
   // プロフィールがない場合の仮の表示内容
   const profile = post.profile || {
     favoriteFoods: "ラーメン・スイーツ",
@@ -877,6 +880,8 @@ function ProfileModal({ post, onClose }) {
     甘さ: 3,
     濃さ: 1,
   };
+  // この人が投稿したものだけを取り出す
+  const userPosts = posts.filter((item) => item.userId === post.userId);
   // 数値（0〜4）を言葉に変えるための一覧
   const preferenceLabels = {
     辛さ: ["苦手", "やや苦手", "普通", "やや好き", "好き"],
@@ -901,6 +906,30 @@ function ProfileModal({ post, onClose }) {
               <span>{preferenceLabels[key][profile[key] ?? 2]}</span>
             </div>
           ))}
+        </div>
+        {/* この人の投稿写真 */}
+        <h3>投稿した写真</h3>
+        <div className="profile-post-photos">
+          {userPosts.length === 0 ? (
+            <p>まだ投稿はありません</p>
+          ) : (
+            userPosts.map((item) => {
+              const photos =
+                item.images && item.images.length > 0
+                  ? item.images
+                  : [item.image];
+
+              return photos.map((photo, index) => (
+                <img
+                  key={`${item.id}-${index}`}
+                  src={photo}
+                  alt="投稿写真"
+                  onClick={() => onOpenPost({ ...item, image: photo })}
+                  style={{ cursor: "pointer" }}
+                />
+              ));
+            })
+          )}
         </div>
       </section>
     </div>
@@ -1077,6 +1106,7 @@ function App() {
   const [modalPost, setModalPost] = useState(null);
   const [mapPost, setMapPost] = useState(null);
   const [savedPost, setSavedPost] = useState(null);
+  const [profileDetailPost, setProfileDetailPost] = useState(null);
   const [socialType, setSocialType] = useState(null);
   const [toast, setToast] = useState("");
 
@@ -1257,6 +1287,38 @@ function App() {
           },
     );
 
+  // フォロー欄から選んだ相手のプロフィールを開く
+  const openSocialProfile = async (person) => {
+    // 相手のプロフィール情報をSupabaseから取得する
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(
+        "display_name, favorite_foods, spicy_pref, sweet_pref, strength_pref",
+      )
+      .eq("id", person.id)
+      .single();
+
+    // 取得に失敗した場合
+    if (error) {
+      console.log("profile fetch error:", error.message);
+      alert("プロフィールの取得に失敗しました");
+      return;
+    }
+
+    // プロフィールモーダルに表示する情報を設定する
+    setModalPost({
+      userId: person.id,
+      name: data.display_name || person.name,
+      avatar: (data.display_name || person.name || "も")[0],
+      profile: {
+        favoriteFoods: data.favorite_foods || "",
+        辛さ: data.spicy_pref ?? 2,
+        甘さ: data.sweet_pref ?? 2,
+        濃さ: data.strength_pref ?? 1,
+      },
+    });
+  };
+
   // 投稿を作成する。保存できたら一覧を読み込み直して、ホームへ戻る
   const createPost = async (post) => {
     try {
@@ -1385,9 +1447,6 @@ function App() {
       )}
 
       {/* ── モーダル。対象のstateが入っているときだけ表示する ── */}
-      {modalPost && (
-        <ProfileModal post={modalPost} onClose={() => setModalPost(null)} />
-      )}
       {mapPost && <MapModal post={mapPost} onClose={() => setMapPost(null)} />}
       {savedPost && (
         <SavedPostModal
@@ -1407,11 +1466,37 @@ function App() {
       {socialType && (
         <SocialListModal
           type={socialType}
+          onOpenProfile={openSocialProfile}
           onClose={() => {
             setSocialType(null);
             // フォロー関係が変わった可能性があるので、人数と投稿一覧を読み込み直す
             loadCounts();
             loadPosts();
+          }}
+        />
+      )}
+
+      {modalPost && (
+        <ProfileModal
+          post={modalPost}
+          posts={posts}
+          onClose={() => setModalPost(null)}
+          onOpenPost={setProfileDetailPost}
+        />
+      )}
+      {profileDetailPost && (
+        <SavedPostModal
+          post={
+            posts.find((p) => p.id === profileDetailPost.id) ||
+            profileDetailPost
+          }
+          onClose={() => setProfileDetailPost(null)}
+          onComment={addComment}
+          accountName={account?.name}
+          onSave={(id) => {
+            const target = posts.find((post) => post.id === id);
+            toggleSave(id);
+            if (target?.saved) setProfileDetailPost(null);
           }}
         />
       )}
