@@ -443,6 +443,10 @@ button {
   font-size: 10px;
   pointer-events: none;
 }
+/* 拡大縮小バーは表示しない */
+.crop-zoom-control {
+  display: none;
+}
 .slider-image {
   position: absolute;
   inset: 0;

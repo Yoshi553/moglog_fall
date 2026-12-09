@@ -33,7 +33,7 @@
 /* ───────────────────────────────────────────────────────────
  * 1. import
  * ─────────────────────────────────────────────────────────── */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 // exifr … 写真のメタデータ（撮影位置のGPS情報）を読み取る
 import exifr from "exifr";
 import "./Common.css";
@@ -356,6 +356,9 @@ function CreatePost({ account, onCancel, onCreate }) {
     useState("写真を選ぶと位置情報を確認できます");
   const [cropPositions, setCropPositions] = useState([]); // 各写真の切り抜き位置 { x, y }
   const [cropDrag, setCropDrag] = useState(null); // ドラッグ開始位置と切り抜き位置
+  const activePointers = useRef(new Map());
+  const pinchStartDistance = useRef(null);
+  const pinchStartScale = useRef(1);
 
   // 地図をタップ／ピンをドラッグしたときに、位置と市区町村を更新する
   const selectPosition = async (position) => {
@@ -484,6 +487,12 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     // すべての写真を画面に反映する
     setImages((prevImages) => prevImages.concat(compressedImages));
+    setCropPositions((prevPositions) =>
+      prevPositions.concat(
+        compressedImages.map(() => ({ x: 50, y: 50, scale: 1 })),
+      ),
+    );
+    setPreviewIndex(0);
   };
 
 
@@ -513,7 +522,7 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     const croppedImages = await Promise.all(
       images.map((image, index) =>
-        cropPostImage(image, cropPositions[index] || { x: 50, y: 50 }),
+        cropPostImage(image, cropPositions[index] || { x: 50, y: 50, scale: 1 }),
       ),
     );
 
@@ -537,18 +546,61 @@ function CreatePost({ account, onCancel, onCreate }) {
     });
   };
 
-  // ポインター操作で切り抜き位置を調整するハンドラーを追加します。
+  // 写真の位置調整と拡大縮小
   const handleCropPointerDown = (event, index) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    setCropDrag({
-      index,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startPosition: { ...(cropPositions[index] || { x: 50, y: 50 }) },
+    activePointers.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
     });
+
+    if (activePointers.current.size === 2) {
+      const points = [...activePointers.current.values()];
+      pinchStartDistance.current = Math.hypot(
+        points[1].x - points[0].x,
+        points[1].y - points[0].y,
+      );
+      pinchStartScale.current = cropPositions[index]?.scale || 1;
+    } else {
+      setCropDrag({
+        index,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        startPosition: {
+          ...(cropPositions[index] || { x: 50, y: 50, scale: 1 }),
+        },
+      });
+    }
   };
 
   const handleCropPointerMove = (event) => {
+    if (!activePointers.current.has(event.pointerId)) return;
+    activePointers.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+
+    if (activePointers.current.size === 2) {
+      const points = [...activePointers.current.values()];
+      const distance = Math.hypot(
+        points[1].x - points[0].x,
+        points[1].y - points[0].y,
+      );
+      const index = cropDrag?.index ?? previewIndex;
+      if (pinchStartDistance.current) {
+        const nextScale = Math.max(
+          1,
+          Math.min(3, pinchStartScale.current * (distance / pinchStartDistance.current)),
+        );
+        setCropPositions((prev) =>
+          prev.map((position, i) =>
+            i === index ? { ...position, scale: nextScale } : position,
+          ),
+        );
+      }
+      return;
+    }
+
     if (!cropDrag) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const dx = event.clientX - cropDrag.startClientX;
@@ -557,8 +609,15 @@ function CreatePost({ account, onCancel, onCreate }) {
       prev.map((position, index) =>
         index === cropDrag.index
           ? {
-              x: Math.max(0, Math.min(100, cropDrag.startPosition.x - (dx / rect.width) * 100)),
-              y: Math.max(0, Math.min(100, cropDrag.startPosition.y - (dy / rect.height) * 100)),
+              ...position,
+              x: Math.max(
+                0,
+                Math.min(100, cropDrag.startPosition.x - (dx / rect.width) * 100),
+              ),
+              y: Math.max(
+                0,
+                Math.min(100, cropDrag.startPosition.y - (dy / rect.height) * 100),
+              ),
             }
           : position,
       ),
@@ -566,8 +625,34 @@ function CreatePost({ account, onCancel, onCreate }) {
   };
 
   const handleCropPointerUp = (event) => {
+    activePointers.current.delete(event.pointerId);
     event.currentTarget.releasePointerCapture?.(event.pointerId);
-    setCropDrag(null);
+    if (activePointers.current.size < 2) pinchStartDistance.current = null;
+    if (activePointers.current.size === 0) setCropDrag(null);
+  };
+
+  const setCropScale = (index, scale) => {
+    setCropPositions((prev) =>
+      prev.map((position, i) =>
+        i === index ? { ...position, scale: Math.max(1, Math.min(3, Number(scale))) } : position,
+      ),
+    );
+  };
+
+  // マウスホイールでの拡大縮小
+  const handleCropWheel = (event, index) => {
+    event.preventDefault();
+    const delta = event.deltaY > 0 ? -0.1 : 0.1;
+    setCropPositions((prev) =>
+      prev.map((position, i) =>
+        i === index
+          ? {
+              ...position,
+              scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)),
+            }
+          : position,
+      ),
+    );
   };
 
   return (
@@ -612,6 +697,8 @@ function CreatePost({ account, onCancel, onCreate }) {
                       }`}
                       style={{
                         objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
+                        transform: `scale(${cropPositions[index]?.scale || 1})`,
+                        transformOrigin: `${cropPositions[index]?.x || 50}% ${cropPositions[index]?.y || 50}%`,
                       }}
                     />
                     {index === previewIndex && (
@@ -623,13 +710,10 @@ function CreatePost({ account, onCancel, onCreate }) {
                         onPointerMove={handleCropPointerMove}
                         onPointerUp={handleCropPointerUp}
                         onPointerCancel={handleCropPointerUp}
-                        title="ドラッグして投稿する範囲を調整"
+                        onWheel={(event) => handleCropWheel(event, index)}
+                        title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
                       >
-                        <div className="crop-handle top-left" />
-                        <div className="crop-handle top-right" />
-                        <div className="crop-handle bottom-left" />
-                        <div className="crop-handle bottom-right" />
-                        <span className="crop-adjust-hint">写真をドラッグして範囲を調整</span>
+                        <span className="crop-adjust-hint">ドラッグで範囲調整・ピンチで拡大縮小</span>
                       </div>
                     )}
                   </div>
@@ -690,7 +774,7 @@ function CreatePost({ account, onCancel, onCreate }) {
           ) : (
             <label className="photo-picker-empty">
               <span>📷</span>
-              <b>写真を選ぶ</b>
+              <b>写真を選ぶ（複数選択可能）</b>
               <input
                 type="file"
                 accept="image/*,.heic,.heif"
@@ -1439,23 +1523,27 @@ function App() {
 }
 
 /* 写真を4:3の投稿枠に切り抜く。切り抜き位置は画像全体のうち0〜100%で指定する。 */
-async function cropPostImage(dataUrl, position = { x: 50, y: 50 }) {
+async function cropPostImage(dataUrl, position = { x: 50, y: 50, scale: 1 }) {
   return await new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
       const targetRatio = 4 / 3;
-      let sourceWidth = image.width;
-      let sourceHeight = image.height;
-      let sourceX = 0;
-      let sourceY = 0;
+      let baseWidth = image.width;
+      let baseHeight = image.height;
 
       if (image.width / image.height > targetRatio) {
-        sourceWidth = image.height * targetRatio;
-        sourceX = (image.width - sourceWidth) * (position.x / 100);
+        baseWidth = image.height * targetRatio;
       } else {
-        sourceHeight = image.width / targetRatio;
-        sourceY = (image.height - sourceHeight) * (position.y / 100);
+        baseHeight = image.width / targetRatio;
       }
+
+      const scale = Math.max(1, Math.min(3, position.scale || 1));
+      const sourceWidth = baseWidth / scale;
+      const sourceHeight = baseHeight / scale;
+      const sourceX =
+        (image.width - sourceWidth) * ((position.x ?? 50) / 100);
+      const sourceY =
+        (image.height - sourceHeight) * ((position.y ?? 50) / 100);
 
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(sourceWidth);
