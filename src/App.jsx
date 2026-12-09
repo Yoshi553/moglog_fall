@@ -636,13 +636,17 @@ function CreatePost({ account, onCancel, onCreate }) {
     );
   };
 
+  // マウスホイールでの拡大縮小
   const handleCropWheel = (event, index) => {
     event.preventDefault();
     const delta = event.deltaY > 0 ? -0.1 : 0.1;
     setCropPositions((prev) =>
       prev.map((position, i) =>
         i === index
-          ? { ...position, scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)) }
+          ? {
+              ...position,
+              scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)),
+            }
           : position,
       ),
     );
@@ -689,40 +693,6 @@ function CreatePost({ account, onCancel, onCreate }) {
                         title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
                       >
                         <span className="crop-adjust-hint">ドラッグで範囲調整・ピンチで拡大縮小</span>
-                      </div>
-                    )}
-                    {index === previewIndex && (
-                      <div
-                        className="crop-zoom-control"
-                        onPointerDown={(event) => event.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCropScale(index, (cropPositions[index]?.scale || 1) - 0.1)
-                          }
-                          aria-label="縮小"
-                        >
-                          −
-                        </button>
-                        <input
-                          type="range"
-                          min="1"
-                          max="3"
-                          step="0.1"
-                          value={cropPositions[index]?.scale || 1}
-                          onChange={(event) => setCropScale(index, event.target.value)}
-                          aria-label="写真の拡大率"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCropScale(index, (cropPositions[index]?.scale || 1) + 0.1)
-                          }
-                          aria-label="拡大"
-                        >
-                          ＋
-                        </button>
                       </div>
                     )}
                   </div>
@@ -783,7 +753,7 @@ function CreatePost({ account, onCancel, onCreate }) {
           ) : (
             <label className="photo-picker-empty">
               <span>📷</span>
-              <b>写真を選ぶ</b>
+              <b>写真を選ぶ（複数選択可能）</b>
               <input
                 type="file"
                 accept="image/*,.heic,.heif"
