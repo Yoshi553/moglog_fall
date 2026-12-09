@@ -26,6 +26,7 @@ import LocationMap, {
   getCityName,
   getPostPosition,
 } from "./LocationMap.jsx";
+import { fetchRequests } from "./api";
 
 /* ───────────────────────────────────────────────────────────
  * 2. 小さな表示部品
@@ -48,11 +49,42 @@ function Header({ title, right, onBack }) {
   );
 }
 
-/* 星表示 */
+/* 星⭐️表示 */
+
+/* 星による評価表示 */
 function Stars({ value }) {
+  const rating = Math.max(
+    0,
+    Math.min(5, Math.round(Number(value ?? 0) * 2) / 2)
+  );
+
+  const starImages = {
+    full: "/image/star-full.png",
+    half: "/image/star-half.png",
+    empty: "/image/star-empty.png",
+  };
+
   return (
-    <span className="stars" aria-label={`評価 ${value}`}>
-      ⭐️ {value}
+    <span className="stars" aria-label={`評価 ${rating}`}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const remaining = rating - i;
+
+        const type =
+          remaining >= 1 ? "full" :
+          remaining >= 0.5 ? "half" :
+          "empty";
+
+        return (
+          <img
+            key={i}
+            src={starImages[type]}
+            alt=""
+            className="star-icon"
+          />
+        );
+      })}
+
+      <span className="star-value">{rating.toFixed(1)}</span>
     </span>
   );
 }
@@ -190,7 +222,6 @@ function PostCard({
 
       <hr className="post-divider" />
 
-      {/* ── アクションバー: 💬 コメント / 📍 地図 / 📁 保存 ── */}
       <div className="post-actions">
         <button
           className={`post-action-button ${activeAction === "comment" ? "active-action" : ""}`}
@@ -203,7 +234,7 @@ function PostCard({
           }}
         >
           <span>💬</span>
-          <small>{post.comments.length}</small>
+          <small>コメント {post.comments.length}</small>
         </button>
         <button
           className={`post-action-button ${activeAction === "map" ? "active-action" : ""}`}
@@ -213,6 +244,7 @@ function PostCard({
           }
         >
           <span>📍</span>
+          <small>場所</small>
         </button>
         <button
           className={`post-action-button ${post.saved ? "saved-action" : ""}`}
@@ -220,6 +252,7 @@ function PostCard({
           onClick={() => onSave(post.id)}
         >
           <span className={post.saved ? "saved" : ""}>📁</span>
+          <small>保存</small>
         </button>
       </div>
 
@@ -287,6 +320,7 @@ export default function Home({
   onCreate,
   accountName,
   accountId,
+  onOpenFollowRequests,
 }) {
   // 絞り込みの選択状態。"all" は「絞り込まない」
   const [ratingFilters, setRatingFilters] = useState([]);
@@ -296,6 +330,54 @@ export default function Home({
   // 投稿IDごとの市区町村名
   const [cityByPost, setCityByPost] = useState({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [followRequests, setFollowRequests] = useState([]);
+
+  const readFollowRequestsKey = `moglog_read_follow_requests_${accountId || "guest"}`;
+  const [readFollowRequestIds, setReadFollowRequestIds] = useState(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]"));
+    } catch {
+      return new Set();
+    }
+  });
+
+  useEffect(() => {
+    let alive = true;
+
+    const loadFollowRequests = async () => {
+      try {
+        const requests = await fetchRequests();
+        if (alive) setFollowRequests(requests);
+      } catch (error) {
+        console.log("follow request notification error:", error.message);
+      }
+    };
+
+    loadFollowRequests();
+    const timer = setInterval(loadFollowRequests, 10000);
+
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [accountId]);
+
+  useEffect(() => {
+    try {
+      setReadFollowRequestIds(
+        new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]")),
+      );
+    } catch {
+      setReadFollowRequestIds(new Set());
+    }
+  }, [readFollowRequestsKey]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      readFollowRequestsKey,
+      JSON.stringify([...readFollowRequestIds]),
+    );
+  }, [readFollowRequestIds, readFollowRequestsKey]);
 
   // 既読のコメントIDを、ユーザーごとにlocalStorageへ保存する
   const readStorageKey = `moglog_read_comments_v3_${accountId || "guest"}`;
@@ -386,9 +468,8 @@ export default function Home({
   );
 
   // 自分の投稿に付いた、他の人のコメントを通知として表示する
-  const notifications = useMemo(
-    () =>
-      posts
+  const notifications = useMemo(() => {
+    const commentNotifications = posts
         .filter(
           (post) =>
             post.userId === accountId ||
@@ -403,13 +484,22 @@ export default function Home({
               commenterName: item.name,
               commentText: item.text,
               createdAt: item.createdAt,
+              type: "comment",
             })),
-        ),
-    [posts, accountId],
-  );
-  const unreadNotifications = notifications.filter(
-    (notification) =>
-      notification.commentId && !readCommentIds.has(notification.commentId),
+        );
+
+    const followNotifications = followRequests.map((request) => ({
+      type: "follow",
+      requestId: request.id,
+      requesterName: request.name,
+    }));
+
+    return [...followNotifications, ...commentNotifications];
+  }, [posts, accountId, followRequests]);
+  const unreadNotifications = notifications.filter((notification) =>
+    notification.type === "follow"
+      ? !readFollowRequestIds.has(notification.requestId)
+      : notification.commentId && !readCommentIds.has(notification.commentId),
   );
 
   const formatNotificationTime = (createdAt) => {
@@ -476,20 +566,38 @@ export default function Home({
                       className="notification-item"
                       type="button"
                       key={
-                        notification.commentId ||
-                        `${notification.postId}-${index}`
+                        notification.type === "follow"
+                          ? `follow-${notification.requestId}`
+                          : notification.commentId ||
+                            `${notification.postId}-${index}`
                       }
-                      onClick={() =>
+                      onClick={() => {
+                        if (notification.type === "follow") {
+                          setReadFollowRequestIds((current) => {
+                            const next = new Set(current);
+                            next.add(notification.requestId);
+                            return next;
+                          });
+                          setNotificationsOpen(false);
+                          onOpenFollowRequests?.();
+                          return;
+                        }
                         scrollToPost(
                           notification.postId,
                           notification.commentId,
-                        )
-                      }
+                        );
+                      }}
                     >
-                      <span>
-                        {notification.commenterName}からコメントされました！
-                      </span>
-                      {notification.commentText && (
+                      {notification.type === "follow" ? (
+                        <span>
+                          {notification.requesterName}さんからフォロー申請があります！
+                        </span>
+                      ) : (
+                        <span>
+                          {notification.commenterName}からコメントされました！
+                        </span>
+                      )}
+                      {notification.type === "comment" && notification.commentText && (
                         <span className="notification-comment-text">
                           「{notification.commentText}」
                         </span>

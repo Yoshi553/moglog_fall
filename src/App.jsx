@@ -63,11 +63,45 @@ import {
  * 2. 小さな表示部品
  * ─────────────────────────────────────────────────────────── */
 
-/* 星評価を「⭐️ 数値」の形で表示する（SavedPostModal で使用） */
-function Stars({ value, size = "normal" }) {
+/* 星評価を「⭐️」の形で表示する（SavedPostModal で使用） */
+
+/* 星による評価表示 */
+function Stars({ value }) {
+  // 評価を0〜5の範囲に制限し、0.5単位に丸める
+  const rating = Math.max(
+  0,
+  Math.min(5, Math.round(Number(value ?? 0) * 2) / 2)
+);
+
+  // 星の画像
+  const starImages = {
+    full: "/image/star-full.png",
+    half: "/image/star-half.png",
+    empty: "/image/star-empty.png",
+  };
+
   return (
-    <span className={`stars ${size}`} aria-label={`評価 ${value}`}>
-      ⭐️ {value}
+    <span className="stars" aria-label={`評価 ${rating}`}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const remaining = rating - i;
+
+        // 星の種類を判定
+        const type =
+          remaining >= 1 ? "full" :
+          remaining >= 0.5 ? "half" :
+          "empty";
+
+        return (
+          <img
+            key={i}
+            src={starImages[type]}
+            alt=""
+            className="star-icon"
+          />
+        );
+      })}
+
+      <span className="star-value">{rating.toFixed(1)}</span>
     </span>
   );
 }
@@ -310,6 +344,8 @@ function ProfileSetup({ account, onSave }) {
  */
 function CreatePost({ account, onCancel, onCreate }) {
   const [images, setImages] = useState([]); // 圧縮済みの写真（data URL）
+  const [previewIndex, setPreviewIndex] = useState(0); // プレビュー中の写真番号
+  const [touchStartX, setTouchStartX] = useState(null); // スワイプ開始位置
   const [location, setLocation] = useState(""); // 店名
   const [city, setCity] = useState(""); // 市区町村
   const [rating, setRating] = useState(0); // 星評価（0〜5、0.5刻み）
@@ -318,6 +354,8 @@ function CreatePost({ account, onCancel, onCreate }) {
   const [pin, setPin] = useState(null); // 地図上のピンの位置
   const [locationStatus, setLocationStatus] =
     useState("写真を選ぶと位置情報を確認できます");
+  const [cropPositions, setCropPositions] = useState([]); // 各写真の切り抜き位置 { x, y }
+  const [cropDrag, setCropDrag] = useState(null); // ドラッグ開始位置と切り抜き位置
 
   // 地図をタップ／ピンをドラッグしたときに、位置と市区町村を更新する
   const selectPosition = async (position) => {
@@ -454,6 +492,120 @@ function CreatePost({ account, onCancel, onCreate }) {
   const submit = () => {
     if (images.length === 0) return;
 
+
+    // 圧縮した写真を一時的に保存する配列
+    const compressedImages = [];
+
+    // ② 選択された写真を1枚ずつ処理する
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+
+      let uploadFile = file;
+
+      // HEIC / HEIF形式かどうかを判定する
+      const isHeic =
+        /\.hei(c|f)$/i.test(file.name) ||
+        file.type === "image/heic" ||
+        file.type === "image/heif";
+
+      // HEICをJPEGに変換
+      if (isHeic) {
+        try {
+          uploadFile = await heicTo({
+            blob: file,
+            type: "image/jpeg",
+            quality: 0.92,
+          });
+        } catch {
+          alert(
+            "HEIC写真をJPEGに変換できませんでした。JPEG形式でアップロードしてください。",
+          );
+          return;
+        }
+      }
+
+      // ③ 写真を読み込む
+      const compressedImage = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+          const img = new Image();
+
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+
+            // 最大サイズを1200pxにする
+            const maxSize = 1200;
+            const scale = Math.min(
+              1,
+              maxSize / Math.max(img.width, img.height),
+            );
+
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            // JPEG形式に圧縮
+            const compressedImage = canvas.toDataURL("image/jpeg", 0.7);
+
+            resolve(compressedImage);
+          };
+
+          img.onerror = () => reject();
+          img.src = reader.result;
+        };
+
+        reader.onerror = () => reject();
+
+        reader.readAsDataURL(uploadFile);
+      });
+
+      // 圧縮した写真を配列に追加
+      compressedImages.push(compressedImage);
+    }
+
+    // すべての写真を画面に反映する
+    setImages((prevImages) => prevImages.concat(compressedImages));
+    setCropPositions((prevPositions) =>
+      prevPositions.concat(
+        compressedImages.map(() => ({ x: 50, y: 50 })),
+      ),
+    );
+    setPreviewIndex(0);
+  };
+
+  const previewCount = images.length;
+  const currentPreview =
+    previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
+
+  // スマホで左右にスワイプしたときに、隣の写真へ切り替える
+  const handlePreviewTouchStart = (event) => {
+    setTouchStartX(event.touches[0].clientX);
+  };
+
+  const handlePreviewTouchEnd = (event) => {
+    if (touchStartX == null) return;
+    const diff = event.changedTouches[0].clientX - touchStartX;
+    if (diff <= -40) {
+      setPreviewIndex((prev) => Math.min(prev + 1, images.length - 1));
+    } else if (diff >= 40) {
+      setPreviewIndex((prev) => Math.max(prev - 1, 0));
+    }
+    setTouchStartX(null);
+  };
+
+  // 投稿する処理（選択した切り抜き位置で写真を実際にトリミングする）
+  const submit = async () => {
+    if (images.length === 0) return;
+
+    const croppedImages = await Promise.all(
+      images.map((image, index) =>
+        cropPostImage(image, cropPositions[index] || { x: 50, y: 50 }),
+      ),
+    );
+
     onCreate({
       id: `p-${Date.now()}`,
       userId: account.userId,
@@ -462,6 +614,8 @@ function CreatePost({ account, onCancel, onCreate }) {
       rating,
       image: images[0],
       images: images,
+      image: croppedImages[0],
+      images: croppedImages,
       location: location || "",
       city,
       comment,
@@ -470,6 +624,39 @@ function CreatePost({ account, onCancel, onCreate }) {
       gps,
       pin,
     });
+  };
+
+  // ポインター操作で切り抜き位置を調整するハンドラーを追加します。
+  const handleCropPointerDown = (event, index) => {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setCropDrag({
+      index,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startPosition: { ...(cropPositions[index] || { x: 50, y: 50 }) },
+    });
+  };
+
+  const handleCropPointerMove = (event) => {
+    if (!cropDrag) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = event.clientX - cropDrag.startClientX;
+    const dy = event.clientY - cropDrag.startClientY;
+    setCropPositions((prev) =>
+      prev.map((position, index) =>
+        index === cropDrag.index
+          ? {
+              x: Math.max(0, Math.min(100, cropDrag.startPosition.x - (dx / rect.width) * 100)),
+              y: Math.max(0, Math.min(100, cropDrag.startPosition.y - (dy / rect.height) * 100)),
+            }
+          : position,
+      ),
+    );
+  };
+
+  const handleCropPointerUp = (event) => {
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    setCropDrag(null);
   };
 
   return (
@@ -495,6 +682,113 @@ function CreatePost({ account, onCancel, onCreate }) {
             onChange={chooseImage}
           />
         </label>
+        <div className="photo-picker">
+          {images.length > 0 ? (
+            <>
+              <div
+                className="image-slider"
+                onTouchStart={handlePreviewTouchStart}
+                onTouchEnd={handlePreviewTouchEnd}
+              >
+                {images.map((image, index) => (
+                  <div className="image-crop-container" key={index}>
+                    <img
+                      key={index}
+                      src={image}
+                      alt={`選択した写真${index + 1}`}
+                      className={`slider-image ${
+                        index === previewIndex ? "active" : ""
+                      }`}
+                      style={{
+                        objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
+                      }}
+                    />
+                    {index === previewIndex && (
+                      <div
+                        className="crop-overlay"
+                        onPointerDown={(event) =>
+                          handleCropPointerDown(event, index)
+                        }
+                        onPointerMove={handleCropPointerMove}
+                        onPointerUp={handleCropPointerUp}
+                        onPointerCancel={handleCropPointerUp}
+                        title="ドラッグして投稿する範囲を調整"
+                      >
+                        <div className="crop-handle top-left" />
+                        <div className="crop-handle top-right" />
+                        <div className="crop-handle bottom-left" />
+                        <div className="crop-handle bottom-right" />
+                        <span className="crop-adjust-hint">写真をドラッグして範囲を調整</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="slider-arrow slider-arrow-prev"
+                    onClick={() =>
+                      setPreviewIndex((prev) => Math.max(prev - 1, 0))
+                    }
+                    aria-label="前の写真"
+                    disabled={previewIndex === 0}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    className="slider-arrow slider-arrow-next"
+                    onClick={() =>
+                      setPreviewIndex((prev) =>
+                        Math.min(prev + 1, images.length - 1),
+                      )
+                    }
+                    aria-label="次の写真"
+                    disabled={previewIndex === images.length - 1}
+                  >
+                    ›
+                  </button>
+                  <div className="slider-indicator">
+                    {previewIndex + 1} / {images.length}
+                  </div>
+                  <div className="slider-dots">
+                    {images.map((_, index) => (
+                      <button
+                        type="button"
+                        key={index}
+                        className={index === previewIndex ? "active" : ""}
+                        onClick={() => setPreviewIndex(index)}
+                        aria-label={`${index + 1}枚目の写真`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+              <label className="add-photos-button">
+                ＋ 写真を追加
+                <input
+                  type="file"
+                  accept="image/*,.heic,.heif"
+                  multiple
+                  onChange={chooseImage}
+                />
+              </label>
+            </>
+          ) : (
+            <label className="photo-picker-empty">
+              <span>📷</span>
+              <b>写真を選ぶ</b>
+              <input
+                type="file"
+                accept="image/*,.heic,.heif"
+                multiple
+                onChange={chooseImage}
+              />
+            </label>
+          )}
+        </div>
         <label>
           店名（任意）
           <input
@@ -776,7 +1070,8 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave }) {
               )
             }
           >
-            💬
+            <span className="action-icon">💬</span>
+            <span className="action-label">コメント</span>
           </button>
           <button
             className={activeAction === "map" ? "active-action" : ""}
@@ -786,14 +1081,16 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave }) {
               )
             }
           >
-            📍
+            <span className="action-icon">📍</span>
+            <span className="action-label">場所確認</span>
           </button>
           <button
             className={post.saved ? "active-save-action" : ""}
             onClick={() => onSave(post.id)}
             aria-label="保存"
           >
-            📁
+            <span className="action-icon">📁</span>
+            <span className="action-label">保存</span>
           </button>
         </div>
       </section>
@@ -1108,6 +1405,11 @@ function App() {
           onCreate={() => setScreen("create")}
           accountName={account?.name}
           accountId={account?.id}
+          onOpenFollowRequests={() => {
+            setTab("mypage");
+            setScreen("home");
+            setSocialType("follower");
+          }}
         />
       ) : (
         <MyPage
@@ -1219,6 +1521,47 @@ function App() {
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
+}
+
+/* 写真を4:3の投稿枠に切り抜く。切り抜き位置は画像全体のうち0〜100%で指定する。 */
+async function cropPostImage(dataUrl, position = { x: 50, y: 50 }) {
+  return await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const targetRatio = 4 / 3;
+      let sourceWidth = image.width;
+      let sourceHeight = image.height;
+      let sourceX = 0;
+      let sourceY = 0;
+
+      if (image.width / image.height > targetRatio) {
+        sourceWidth = image.height * targetRatio;
+        sourceX = (image.width - sourceWidth) * (position.x / 100);
+      } else {
+        sourceHeight = image.width / targetRatio;
+        sourceY = (image.height - sourceHeight) * (position.y / 100);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(sourceWidth);
+      canvas.height = Math.round(sourceHeight);
+      const context = canvas.getContext("2d");
+      context.drawImage(
+        image,
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      resolve(canvas.toDataURL("image/jpeg", 0.7));
+    };
+    image.onerror = reject;
+    image.src = dataUrl;
+  });
 }
 
 export default App;

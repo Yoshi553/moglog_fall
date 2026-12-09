@@ -22,6 +22,10 @@ import {
   removeFollowerRemote, // 自分のフォロワーを削除
 } from "./api";
 
+// 保存した投稿・自分の投稿を、最初に表示しておく枚数（1行目の3枚）。
+// 「▼」を押すと、すべて表示する。
+const PREVIEW_COUNT = 3;
+
 /* =========================================================
    ① 共通ヘッダー
    ========================================================= */
@@ -532,8 +536,8 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
  * ・ユーザーIDのコピー
  * ・好きな食べ物や味の好みの表示
  * ・フォロー数、フォロワー数、投稿数の表示
- * ・保存した投稿の一覧表示
- * ・自分の投稿の一覧表示
+ * ・保存した投稿の一覧表示（最初は1行目の3枚だけ。「▼」で全部表示）
+ * ・自分の投稿の一覧表示（最初は1行目の3枚だけ。「▼」で全部表示）
  * ・表示名の変更
  * ・自分の投稿の削除
  *
@@ -626,6 +630,22 @@ export default function MyPage({
   // 削除対象として選択された投稿のIDを配列で保持する。
   // 例：["post1", "post3"]
   const [selectedPosts, setSelectedPosts] = useState([]);
+
+  // 保存した投稿を、全部表示しているかどうか。
+  // false：1行目の3枚だけ / true：すべて表示
+  const [savedExpanded, setSavedExpanded] = useState(false);
+
+  // 自分の投稿を、全部表示しているかどうか。
+  // false：1行目の3枚だけ / true：すべて表示
+  const [ownExpanded, setOwnExpanded] = useState(false);
+
+  // 実際に画面へ並べる投稿。
+  // 開いていないときは、先頭のPREVIEW_COUNT枚（3枚）だけにする。
+  // 削除モード中は、選びやすいよう自分の投稿をすべて表示する。
+  const visibleSaved = savedExpanded ? saved : saved.slice(0, PREVIEW_COUNT);
+  const visibleOwn =
+    ownExpanded || deleteMode ? ownPosts : ownPosts.slice(0, PREVIEW_COUNT);
+
   /* ---------- 通知（オレンジ枠）用 ---------- */
 
   // 未処理のフォロー申請の件数。
@@ -874,19 +894,45 @@ export default function MyPage({
 
       {/* ---------------------------------------------------
          ④-5 保存した投稿一覧
+         最初は1行目の3枚だけ表示し、「▼」を押すと全部表示する。
          --------------------------------------------------- */}
 
       <section className="saved-posts">
-        <h3>
-          {/* 保存した投稿という見出しと、保存件数を表示する。 */}
-          保存した投稿 <span>{saved.length}</span>
-        </h3>
+        {/* 見出しの行（「保存した投稿」「数字」「▼」）のどこを押しても、開閉できる。
+            3枚以下のときは、開閉するものがないので何も起きない。 */}
+        <div
+          className={`posts-header ${saved.length > PREVIEW_COUNT ? "clickable" : ""}`}
+          onClick={() => {
+            if (saved.length > PREVIEW_COUNT)
+              setSavedExpanded((open) => !open);
+          }}
+        >
+          <h3>
+            {/* 保存した投稿という見出しと、保存件数を表示する。 */}
+            保存した投稿 <span>{saved.length}</span>
+          </h3>
+
+          {/* 3枚より多いときだけ、件数の右に「▼」（全部表示）／「▲」（元に戻す）を出す。 */}
+          {saved.length > PREVIEW_COUNT && (
+            <button
+              className="expand-toggle"
+              aria-expanded={savedExpanded}
+              aria-label={
+                savedExpanded
+                  ? "保存した投稿を閉じる"
+                  : "保存した投稿をすべて表示"
+              }
+            >
+              {savedExpanded ? "▲" : "▼"}
+            </button>
+          )}
+        </div>
 
         <div>
           {/* 保存した投稿が1件以上ある場合。 */}
           {saved.length ? (
-            // saved配列の投稿を1つずつ表示する。
-            saved.map((post) => (
+            // 表示する分（最初は3枚、開いたら全部）を1つずつ表示する。
+            visibleSaved.map((post) => (
               // 投稿画像をボタンとして表示する。
               // クリックすると、その投稿の詳細を開く。
               <button key={post.id} onClick={() => onOpenSavedPost(post)}>
@@ -950,25 +996,50 @@ export default function MyPage({
         </section>
       )}
 
-      
-
       {/* ---------------------------------------------------
          ④-6 自分の投稿一覧
+         最初は1行目の3枚だけ表示し、「▼」を押すと全部表示する。
+         （削除モード中は、選びやすいよう全部表示する）
          --------------------------------------------------- */}
 
       <section className="own-posts">
         <div className="own-post-header">
-          <h3>
-            {/* 削除モードの場合は通常の投稿件数表示をやめる。
-                通常モードの場合は投稿数も表示する。 */}
-            {deleteMode ? (
-              "自分の投稿"
-            ) : (
-              <>
-                自分の投稿 <span>{ownPosts.length}</span>
-              </>
+          {/* 左側: 「自分の投稿」「数字」「▼」。右側（下のボタン）: 「削除」 */}
+          {/* 「自分の投稿」「数字」「▼」のどこを押しても、開閉できる。
+              3枚以下のときと、削除モード中は、何も起きない。 */}
+          <div
+            className={`own-post-title ${ownPosts.length > PREVIEW_COUNT && !deleteMode ? "clickable" : ""}`}
+            onClick={() => {
+              if (ownPosts.length > PREVIEW_COUNT && !deleteMode)
+                setOwnExpanded((open) => !open);
+            }}
+          >
+            <h3>
+              {/* 削除モードの場合は通常の投稿件数表示をやめる。
+                  通常モードの場合は投稿数も表示する。 */}
+              {deleteMode ? (
+                "自分の投稿"
+              ) : (
+                <>
+                  自分の投稿 <span>{ownPosts.length}</span>
+                </>
+              )}
+            </h3>
+
+            {/* 3枚より多いときだけ、件数の右に「▼」（全部表示）／「▲」（元に戻す）を出す。
+                削除モード中は全部表示しているので、ボタンは出さない。 */}
+            {ownPosts.length > PREVIEW_COUNT && !deleteMode && (
+              <button
+                className="expand-toggle"
+                aria-expanded={ownExpanded}
+                aria-label={
+                  ownExpanded ? "自分の投稿を閉じる" : "自分の投稿をすべて表示"
+                }
+              >
+                {ownExpanded ? "▲" : "▼"}
+              </button>
             )}
-          </h3>
+          </div>
 
           {/* 削除モードのON・OFFによってボタンを切り替える。 */}
           {deleteMode ? (
@@ -1001,8 +1072,8 @@ export default function MyPage({
         <div>
           {/* 自分の投稿が1件以上ある場合。 */}
           {ownPosts.length ? (
-            // ownPostsに含まれる投稿を1つずつ表示する。
-            ownPosts.map((post) => (
+            // 表示する分（最初は3枚、開いたら全部）を1つずつ表示する。
+            visibleOwn.map((post) => (
               // 投稿1件分の表示領域を作成する。
               // 選択中の場合はselectedというCSSクラスを追加する。
               <div

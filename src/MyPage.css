@@ -105,6 +105,7 @@
  *    白いカードの中に、見出し・好きな食べ物・辛さ/甘さ/濃さをまとめる。
  * ─────────────────────────────────────────────────────────── */
 .mypage-screen .preference-summary {
+  order: 3;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-items: start;
@@ -207,7 +208,9 @@
 
 /* ───────────────────────────────────────────────────────────
  * 5. 投稿の一覧（保存した投稿・自分の投稿）
- *    それぞれ白いカードに入れ、中の写真を3列の正方形のサムネイルで並べる。
+ *    それぞれ白いカードに入れ、中の写真を3列の正方形サムネイルで並べる。
+ *    最初は1行目の3枚だけ表示し、「▼」を押すと全部表示する
+ *    （表示する枚数の切り替えは MyPage.jsx 側で行う）。
  * ─────────────────────────────────────────────────────────── */
 .mypage-screen .own-posts,
 .mypage-screen .saved-posts {
@@ -233,21 +236,63 @@
   color: #71aabd;
 }
 
-.empty{
+.empty {
   white-space: nowrap;
 }
 
-/* サムネイルを並べる部分: 3列。minmax(0, 1fr) は、写真が大きくても列がはみ出さないための指定 */
-.mypage-screen .own-posts > div,
-.mypage-screen .saved-posts > div {
+/* 見出しの行（保存した投稿）: 「保存した投稿」「数字」「▼」を横に並べる */
+.mypage-screen .saved-posts .posts-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.mypage-screen .saved-posts .posts-header h3 {
+  margin: 0;
+}
+
+/* 見出しの左側（自分の投稿）: 「自分の投稿」「数字」「▼」を横に並べる。
+   右側の「削除」ボタンは、.own-post-header の space-between で右端に寄る */
+.mypage-screen .own-post-title {
+  display: flex;
+  align-items: center;
+  flex: 1; /* 「削除」ボタンの手前まで幅いっぱいに広げ、見出しの行のどこを押しても反応するようにする */
+  align-self: stretch; /* 高さも行いっぱいにして、押せる範囲を広げる */
+}
+.mypage-screen .own-post-title h3 {
+  margin: 0;
+}
+
+/* 「▼」「▲」ボタン: 投稿が3枚より多いときだけ、件数の右に出る小さなボタン。
+   「▼」を押すと全部表示、「▲」を押すと1行目の3枚だけに戻る */
+.mypage-screen .expand-toggle {
+  margin-left: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #f4f8f8;
+  color: #71aabd;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* 押して開閉できる見出し: 指のマークにして、押したときの青い反応と文字選択を出さない */
+.mypage-screen .clickable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* サムネイルを並べる部分: 3列。minmax(0, 1fr) は、写真が大きくても列がはみ出さないための指定。
+   自分の投稿の見出し行（.own-post-header）は対象外 */
+.mypage-screen .saved-posts > div:not(.posts-header),
+.mypage-screen .own-posts > div:not(.own-post-header) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-/* サムネイル1枚分のボタン: aspect-ratio: 1 で、正方形にそろえる */
-.mypage-screen .own-posts button,
-.mypage-screen .saved-posts button {
+/* 保存した投稿のサムネイル1枚分のボタン: aspect-ratio: 1 で、正方形にそろえる */
+.mypage-screen .saved-posts > div:not(.posts-header) > button {
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid #edf1f1;
@@ -258,9 +303,21 @@
   box-shadow: 0 5px 18px rgba(78, 123, 133, 0.07);
 }
 
+/* 自分の投稿のサムネイル（正方形は、下の .own-post-item の aspect-ratio で決まる） */
+.mypage-screen .own-posts .own-post-image {
+  width: 100%;
+  height: 100%;
+  border: 1px solid #edf1f1;
+  border-radius: 14px;
+  padding: 0;
+  overflow: hidden;
+  background: #edf3f3;
+  box-shadow: 0 5px 18px rgba(78, 123, 133, 0.07);
+}
+
 /* サムネイルの写真: 正方形いっぱいに、縦横比を保ったまま切り抜いて表示する */
-.mypage-screen .own-posts button img,
-.mypage-screen .saved-posts button img {
+.mypage-screen .own-posts .own-post-image img,
+.mypage-screen .saved-posts > div:not(.posts-header) > button img {
   display: block;
   width: 100%;
   height: 100%;
@@ -504,7 +561,7 @@
   border: 1px solid #f1ddd8;
 }
 
-.following-button{
+.following-button {
   background: #bce5ed;
   color: #64a7b5;
   border: 1px solid #d9e8eb;
@@ -634,8 +691,6 @@
   margin: 0;
 }
 
-
-
 /* 投稿画像の位置を基準にする */
 .own-post-image {
   position: relative;
@@ -660,7 +715,6 @@
   color: white;
   font-weight: 800;
 }
-
 
 /* 保存投稿の詳細モーダルの枠線をなくす（Common.css の指定を上書き）。
  * 中をスクロールしても、右上の「×」ボタンが残るようにする */
@@ -772,7 +826,6 @@
 .saved-post-actions button.saved {
   background: #fff4e7;
 }
-
 
 /* 以前の、フォロー一覧の中に出していた削除確認 */
 .social-confirm {
