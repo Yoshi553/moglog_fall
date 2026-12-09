@@ -487,15 +487,20 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     // すべての写真を画面に反映する
     setImages((prevImages) => prevImages.concat(compressedImages));
+
     setCropPositions((prevPositions) =>
       prevPositions.concat(
         compressedImages.map(() => ({ x: 50, y: 50, scale: 1 })),
       ),
     );
+
     setPreviewIndex(0);
   };
-
-
+    
+　// 「投稿する」を押したときの処理。写真がなければ何もしない
+  // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
+  // 「投稿する」を押したときの処理
+  
   const previewCount = images.length;
   const currentPreview =
     previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
@@ -532,8 +537,6 @@ function CreatePost({ account, onCancel, onCreate }) {
       name: account.name,
       avatar: account.name[0] || "も",
       rating,
-      image: images[0],
-      images: images,
       image: croppedImages[0],
       images: croppedImages,
       location: location || "",
@@ -659,25 +662,6 @@ function CreatePost({ account, onCancel, onCreate }) {
     <main className="create-screen">
       <Header title="投稿作成" onBack={onCancel} />
       <section className="create-form">
-        {/* 写真の選択。選ぶとプレビューに切り替わる */}
-        <label className="photo-picker">
-          {images.length > 0 ? (
-            images.map((image, index) => (
-              <img key={index} src={image} alt={`選択した写真${index + 1}`} />
-            ))
-          ) : (
-            <>
-              <span>📷</span>
-              <b>写真を選ぶ</b>
-            </>
-          )}
-          <input
-            type="file"
-            accept="image/*,.heic,.heif"
-            multiple
-            onChange={chooseImage}
-          />
-        </label>
         <div className="photo-picker">
           {images.length > 0 ? (
             <>
@@ -981,7 +965,7 @@ function MapModal({ post, onClose }) {
  *   💬 … コメント一覧と入力欄 / 📍 … 地図 / 📁 … 保存・保存解除
  *   （同じボタンをもう一度押すと、本文の表示に戻る）
  */
-function SavedPostModal({ post, onClose, onComment, accountName, onSave }) {
+function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfileDetail }) {
   // 今何を表示しているか: "photo"（本文）/ "comment" / "map"
   const [activeAction, setActiveAction] = useState("photo");
   const [comment, setComment] = useState("");
@@ -995,7 +979,7 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave }) {
   return (
     <div className="overlay" onClick={onClose}>
       <section
-        className={`saved-detail-modal`}
+        className={`saved-detail-modal ${isProfileDetail ? "profile-detail-modal" : ""}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button className="modal-close" onClick={onClose}>
@@ -1510,6 +1494,7 @@ function App() {
           onClose={() => setProfileDetailPost(null)}
           onComment={addComment}
           accountName={account?.name}
+          isProfileDetail={true}
           onSave={(id) => {
             const target = posts.find((post) => post.id === id);
             toggleSave(id);
