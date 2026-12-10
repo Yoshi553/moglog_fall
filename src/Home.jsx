@@ -171,6 +171,7 @@ function PostCard({
   onComment,
   onProfile,
   accountName,
+  accountId,
   onCommentsOpened,
 }) {
   const [activeAction, setActiveAction] = useState("photo");
@@ -261,11 +262,13 @@ function PostCard({
         {activeAction === "comment" && (
           <div className="comments-panel">
             {post.comments.map((item, index) => {
-              const isMine = item.name === accountName;
+              const isMine = item.userId
+                ? item.userId === accountId
+                : item.name === accountName;
               return (
                 <div
                   className={`chat-row ${isMine ? "mine" : "other"}`}
-                  key={item.id || `${item.name}-${index}`}
+                  key={item.id || `${item.userId || item.name}-${item.createdAt || index}`}
                 >
                   <span className="chat-avatar">{item.name[0]}</span>
                   <div className="chat-bubble">
@@ -707,6 +710,7 @@ export default function Home({
             onComment={onComment}
             onProfile={onProfile}
             accountName={accountName}
+            accountId={accountId}
             onCommentsOpened={markPostCommentsAsRead}
           />
         ))}
