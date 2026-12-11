@@ -488,11 +488,34 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     setPreviewIndex(0);
   };
-    
-　// 「投稿する」を押したときの処理。写真がなければ何もしない
+
+  // 選択した写真を1枚削除する
+  const deleteImage = (index) => {
+    // 指定した写真を配列から取り除く
+    setImages((prevImages) => prevImages.filter((_, i) => i !== index));
+
+    // 削除した写真に対応するトリミング位置も取り除く
+    setCropPositions((prevPositions) =>
+      prevPositions.filter((_, i) => i !== index),
+    );
+
+    // 表示する写真の番号を調整する
+    setPreviewIndex((prevIndex) => {
+      if (index < prevIndex) {
+        return prevIndex - 1;
+      }
+
+      if (index === prevIndex && prevIndex > 0) {
+        return prevIndex - 1;
+      }
+
+      return prevIndex;
+    });
+  }; // 「投稿する」を押したときの処理。写真がなければ何もしない
+
   // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
   // 「投稿する」を押したときの処理
-  
+
   const previewCount = images.length;
   const currentPreview =
     previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
@@ -668,7 +691,6 @@ function CreatePost({ account, onCancel, onCreate }) {
     <main className="create-screen">
       <Header title="投稿作成" onBack={onCancel} />
       <section className="create-form">
-
         {/* 写真の選択。0枚のときは「写真を選ぶ」の枠を1つだけ、選んだあとはスライダーを出す */}
         {images.length === 0 ? (
           <label className="photo-picker photo-picker-empty">
@@ -689,7 +711,11 @@ function CreatePost({ account, onCancel, onCreate }) {
               onTouchEnd={handlePreviewTouchEnd}
             >
               {images.map((image, index) => (
-                <div className="image-crop-container" key={index}>
+                <div
+                  className="image-crop-container"
+                  key={index}
+                  style={{ position: "relative" }}
+                >
                   <img
                     src={image}
                     alt={`選択した写真${index + 1}`}
@@ -703,18 +729,39 @@ function CreatePost({ account, onCancel, onCreate }) {
                     }}
                   />
                   {index === previewIndex && (
-                    <div
-                      className="crop-overlay"
-                      onPointerDown={(event) =>
-                        handleCropPointerDown(event, index)
-                      }
-                      onPointerMove={handleCropPointerMove}
-                      onPointerUp={handleCropPointerUp}
-                      onPointerCancel={handleCropPointerUp}
-                      onWheel={(event) => handleCropWheel(event, index)}
-                      title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
-                    ></div>
+                    <button
+                      type="button"
+                      onClick={() => deleteImage(index)}
+                      style={{
+                        position: "absolute",
+                        top: "10px",
+                        right: "10px",
+                        zIndex: 10,
+                        width: "32px",
+                        height: "32px",
+                        borderRadius: "50%",
+                        border: "none",
+                        background: "rgba(0, 0, 0, 0.7)",
+                        color: "white",
+                        fontSize: "22px",
+                        cursor: "pointer",
+                      }}
+                      aria-label="この写真を削除"
+                    >
+                      ×
+                    </button>
                   )}
+                  <div
+                    className="crop-overlay"
+                    onPointerDown={(event) =>
+                      handleCropPointerDown(event, index)
+                    }
+                    onPointerMove={handleCropPointerMove}
+                    onPointerUp={handleCropPointerUp}
+                    onPointerCancel={handleCropPointerUp}
+                    onWheel={(event) => handleCropWheel(event, index)}
+                    title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
+                  ></div>
                 </div>
               ))}
             </div>
@@ -876,7 +923,7 @@ function CreatePost({ account, onCancel, onCreate }) {
  *   post … 押された投稿。post.profile に、投稿者の好みが入っている
  * ユーザーID（MG-xxxx）は他人に見せないので、表示しない。
  */
-function ProfileModal({ post, posts, onClose , onOpenPost}) {
+function ProfileModal({ post, posts, onClose, onOpenPost }) {
   // プロフィールがない場合の仮の表示内容
   const profile = post.profile || {
     favoriteFoods: "ラーメン・スイーツ",
@@ -969,7 +1016,14 @@ function MapModal({ post, onClose }) {
  *   （同じボタンをもう一度押すと、本文の表示に戻る）
  */
 
-function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfileDetail }) {
+function SavedPostModal({
+  post,
+  onClose,
+  onComment,
+  accountName,
+  onSave,
+  isProfileDetail,
+}) {
   // 今何を表示しているか: "photo"（本文）/ "comment" / "map"
   const [activeAction, setActiveAction] = useState("photo");
   const [comment, setComment] = useState("");
@@ -1011,7 +1065,10 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfi
                 return (
                   <div
                     className={`chat-row ${isMine ? "mine" : "other"}`}
-                    key={item.id || `${item.userId || item.name}-${item.createdAt || index}`}
+                    key={
+                      item.id ||
+                      `${item.userId || item.name}-${item.createdAt || index}`
+                    }
                   >
                     <span className="chat-avatar">⚪</span>
                     <div className="chat-bubble">
@@ -1261,7 +1318,9 @@ function App() {
       old.map((post) => {
         if (post.id !== id) return post;
 
-        const comments = post.comments.some((item) => item.id === addedComment.id)
+        const comments = post.comments.some(
+          (item) => item.id === addedComment.id,
+        )
           ? post.comments
           : [...post.comments, addedComment];
 
