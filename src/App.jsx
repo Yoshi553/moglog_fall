@@ -54,6 +54,7 @@ import {
   fetchPosts,
   fetchCounts,
   createPostRemote,
+  updatePostRemote, // 【投稿編集機能の追加】
   toggleSaveRemote,
   addCommentRemote,
   deletePostRemote,
@@ -256,10 +257,10 @@ function ProfileSetup({ account, onSave }) {
   const [preferences, setPreferences] = useState(
     account.profile
       ? {
-          辛さ: account.profile["辛さ"] ?? 2,
-          甘さ: account.profile["甘さ"] ?? 2,
-          濃さ: account.profile["濃さ"] ?? 1,
-        }
+        辛さ: account.profile["辛さ"] ?? 2,
+        甘さ: account.profile["甘さ"] ?? 2,
+        濃さ: account.profile["濃さ"] ?? 1,
+      }
       : { 辛さ: 2, 甘さ: 2, 濃さ: 1 },
   );
   const save = () => onSave({ favoriteFoods: foods, ...preferences });
@@ -304,11 +305,11 @@ function ProfileSetup({ account, onSave }) {
                     <span>
                       {key === "濃さ"
                         ? ["薄味", "やや薄", "普通", "やや濃い", "濃い味"][
-                            value
-                          ]
+                        value
+                        ]
                         : ["苦手", "やや苦手", "普通", "やや好き", "好き"][
-                            value
-                          ]}
+                        value
+                        ]}
                     </span>
                   </button>
                 ),
@@ -335,16 +336,32 @@ function ProfileSetup({ account, onSave }) {
  *   ② HEIC形式ならJPEGに変換する
  *   ③ 最大1200pxに縮小し、JPEGに圧縮して画面に表示する
  */
-function CreatePost({ account, onCancel, onCreate }) {
-  const [images, setImages] = useState([]); // 圧縮済みの写真（data URL）
+
+// initialPost：編集対象の投稿情報。新規投稿の場合は null
+function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
+
+  // 【投稿編集機能の追加】
+  // 編集対象の投稿情報があれば編集モードと判断する
+  const isEditing = Boolean(initialPost);
+
+  // 【投稿編集機能の追加】
+  // 編集時は既存の写真を表示し、新規投稿時は空の配列にする
+  const [images, setImages] = useState(
+    initialPost?.images?.length
+      ? initialPost.images
+      : initialPost?.image
+        ? [initialPost.image]
+        : [],
+  );
+  const [saving, setSaving] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0); // プレビュー中の写真番号
   const [touchStartX, setTouchStartX] = useState(null); // スワイプ開始位置
-  const [location, setLocation] = useState(""); // 店名
-  const [city, setCity] = useState(""); // 市区町村
-  const [rating, setRating] = useState(0); // 星評価（0〜5、0.5刻み）
-  const [comment, setComment] = useState("");
-  const [gps, setGps] = useState(null); // 位置情報 { latitude, longitude }
-  const [pin, setPin] = useState(null); // 地図上のピンの位置
+  const [location, setLocation] = useState(initialPost?.location || ""); // 店名
+  const [city, setCity] = useState(initialPost?.city || ""); // 市区町村
+  const [rating, setRating] = useState(initialPost?.rating || 0); // 星評価（0〜5、0.5刻み）
+  const [comment, setComment] = useState(initialPost?.comment || ""); // コメント
+  const [gps, setGps] = useState(initialPost?.gps || null); // 位置情報 { latitude, longitude }
+  const [pin, setPin] = useState(initialPost?.pin || null); // 地図上のピンの位置
   const [locationStatus, setLocationStatus] =
     useState("写真を選ぶと位置情報を確認できます");
   const [cropPositions, setCropPositions] = useState([]); // 各写真の切り抜き位置 { x, y }
@@ -364,8 +381,10 @@ function CreatePost({ account, onCancel, onCreate }) {
   };
 
   // 写真が選ばれたときの処理
-  const chooseImage = async (event) => {
-    const files = Array.from(event.target.files);
+  // replaceIndex が数字なら、その番号の写真を差し替える。null なら末尾に追加する
+  const chooseImage = async (event, replaceIndex = null) => {
+    const input = event.target; // await のあとでも使えるよう、最初に取っておく
+    const files = Array.from(input.files);
     if (files.length === 0) return;
 
     // ① 最初の写真に埋め込まれたGPS情報を読み取る
@@ -435,7 +454,7 @@ function CreatePost({ account, onCancel, onCreate }) {
         }
       }
 
-      // ③ 写真を読み込む
+      // ③ 写真を読み込んで、最大1200pxに縮小・JPEG圧縮する
       const compressedImage = await new Promise((resolve, reject) => {
         const reader = new FileReader();
 
@@ -445,7 +464,6 @@ function CreatePost({ account, onCancel, onCreate }) {
           img.onload = () => {
             const canvas = document.createElement("canvas");
 
-            // 最大サイズを1200pxにする
             const maxSize = 1200;
             const scale = Math.min(
               1,
@@ -458,10 +476,7 @@ function CreatePost({ account, onCancel, onCreate }) {
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            // JPEG形式に圧縮
-            const compressedImage = canvas.toDataURL("image/jpeg", 0.7);
-
-            resolve(compressedImage);
+            resolve(canvas.toDataURL("image/jpeg", 0.7));
           };
 
           img.onerror = () => reject();
@@ -473,26 +488,38 @@ function CreatePost({ account, onCancel, onCreate }) {
         reader.readAsDataURL(uploadFile);
       });
 
-      // 圧縮した写真を配列に追加
       compressedImages.push(compressedImage);
     }
 
-    // すべての写真を画面に反映する
-    setImages((prevImages) => prevImages.concat(compressedImages));
+    // ④ すべての写真を画面に反映する
+    if (replaceIndex != null) {
+      // 差し替え: プレビュー中の1枚を、選んだ写真で置き換える
+      setImages((prev) => [
+        ...prev.slice(0, replaceIndex),
+        ...compressedImages,
+        ...prev.slice(replaceIndex + 1),
+      ]);
+      setCropPositions((prev) => [
+        ...prev.slice(0, replaceIndex),
+        ...compressedImages.map(() => ({ x: 50, y: 50, scale: 1 })),
+        ...prev.slice(replaceIndex + 1),
+      ]);
+    } else {
+      // 追加: 末尾に足す
+      setImages((prev) => prev.concat(compressedImages));
+      setCropPositions((prev) =>
+        prev.concat(compressedImages.map(() => ({ x: 50, y: 50, scale: 1 }))),
+      );
+      setPreviewIndex(images.length); // 追加した最初の写真を表示する
+    }
 
-    setCropPositions((prevPositions) =>
-      prevPositions.concat(
-        compressedImages.map(() => ({ x: 50, y: 50, scale: 1 })),
-      ),
-    );
-
-    setPreviewIndex(0);
+    input.value = ""; // 同じ写真を続けて選べるようにする
   };
-    
-　// 「投稿する」を押したときの処理。写真がなければ何もしない
+  
+  // 「投稿する」を押したときの処理。写真がなければ何もしない
   // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
   // 「投稿する」を押したときの処理
-  
+
   const previewCount = images.length;
   const currentPreview =
     previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
@@ -515,35 +542,54 @@ function CreatePost({ account, onCancel, onCreate }) {
 
   // 投稿する処理（選択した切り抜き位置で写真を実際にトリミングする）
   const submit = async () => {
-    if (images.length === 0) return;
-
-    const croppedImages = await Promise.all(
-      images.map((image, index) =>
-        cropPostImage(
-          image,
-          cropPositions[index] || { x: 50, y: 50, scale: 1 },
+    if (images.length === 0 || saving) return; // 二重押し防止
+    setSaving(true);
+    try {
+      const croppedImages = await Promise.all(
+        images.map((image, index) =>
+          cropPostImage(
+            image,
+            cropPositions[index] || { x: 50, y: 50, scale: 1 },
+          ),
         ),
-      ),
-    );
+      );
 
-    onCreate({
-      id: `p-${Date.now()}`,
-      userId: account.userId,
-      name: account.name,
-      avatar: account.name[0] || "も",
-      rating,
-      image: croppedImages[0],
-      images: croppedImages,
-      location: location || "",
-      city,
-      comment,
-      comments: [],
-      saved: false,
-      gps,
-      pin,
-    });
+      // 【投稿編集機能の追加】
+      // 編集時は元の投稿情報を引き継ぎ、変更した内容だけを上書きする
+      await onCreate({
+        ...(initialPost || {}),
+
+        // 編集時は元の投稿IDを維持する
+        // 新規投稿の場合だけ新しいIDを発行する
+        id: initialPost?.id || `p-${Date.now()}`,
+
+        // 【投稿編集機能の追加】
+        // 元の投稿者情報を引き継ぐ
+        userId: initialPost?.userId || account.userId,
+        name: initialPost?.name || account.name,
+        avatar: initialPost?.avatar || account.name[0] || "も",
+
+        // 投稿内容
+        rating,
+        image: croppedImages[0],
+        images: croppedImages,
+        location: location || "",
+        city,
+        comment,
+        gps,
+        pin,
+
+        // 新規投稿時のみ初期値を設定する
+        comments: initialPost?.comments || [],
+        saved: initialPost?.saved || false,
+      });
+    } catch (error) {
+      console.error("Error updating post:", error);
+      alert("保存に失敗しました");
+    } finally {
+      setSaving(false);
+    }
   };
-
   // 写真の位置調整と拡大縮小
   const handleCropPointerDown = (event, index) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -610,22 +656,22 @@ function CreatePost({ account, onCancel, onCreate }) {
       prev.map((position, index) =>
         index === cropDrag.index
           ? {
-              ...position,
-              x: Math.max(
-                0,
-                Math.min(
-                  100,
-                  cropDrag.startPosition.x - (dx / rect.width) * 100,
-                ),
+            ...position,
+            x: Math.max(
+              0,
+              Math.min(
+                100,
+                cropDrag.startPosition.x - (dx / rect.width) * 100,
               ),
-              y: Math.max(
-                0,
-                Math.min(
-                  100,
-                  cropDrag.startPosition.y - (dy / rect.height) * 100,
-                ),
+            ),
+            y: Math.max(
+              0,
+              Math.min(
+                100,
+                cropDrag.startPosition.y - (dy / rect.height) * 100,
               ),
-            }
+            ),
+          }
           : position,
       ),
     );
@@ -656,9 +702,9 @@ function CreatePost({ account, onCancel, onCreate }) {
       prev.map((position, i) =>
         i === index
           ? {
-              ...position,
-              scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)),
-            }
+            ...position,
+            scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)),
+          }
           : position,
       ),
     );
@@ -666,7 +712,11 @@ function CreatePost({ account, onCancel, onCreate }) {
 
   return (
     <main className="create-screen">
-      <Header title="投稿作成" onBack={onCancel} />
+      {/* 【投稿編集機能の追加】編集時と新規投稿時でタイトルを切り替える */}
+      <Header
+        title={isEditing ? "投稿内容の編集" : "投稿作成"}
+        onBack={onCancel}
+      />
       <section className="create-form">
 
         {/* 写真の選択。0枚のときは「写真を選ぶ」の枠を1つだけ、選んだあとはスライダーを出す */}
@@ -693,9 +743,8 @@ function CreatePost({ account, onCancel, onCreate }) {
                   <img
                     src={image}
                     alt={`選択した写真${index + 1}`}
-                    className={`slider-image ${
-                      index === previewIndex ? "active" : ""
-                    }`}
+                    className={`slider-image ${index === previewIndex ? "active" : ""
+                      }`}
                     style={{
                       objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
                       transform: `scale(${cropPositions[index]?.scale || 1})`,
@@ -767,6 +816,14 @@ function CreatePost({ account, onCancel, onCreate }) {
                 accept="image/*,.heic,.heif"
                 multiple
                 onChange={chooseImage}
+              />
+            </label>
+            <label className="replace-photo-button">
+              ⟳ この写真を差し替え
+              <input
+                type="file"
+                accept="image/*,.heic,.heif"
+                onChange={(event) => chooseImage(event, currentPreview)}
               />
             </label>
           </div>
@@ -856,11 +913,22 @@ function CreatePost({ account, onCancel, onCreate }) {
           <button className="create-cancel-button" onClick={onCancel}>
             キャンセル
           </button>
-          <button className="create-submit-button" onClick={submit}>
-            投稿する
+          <button
+            className="create-submit-button"
+            onClick={submit}
+            disabled={saving}
+          >
+            {saving ? "保存中…" : isEditing ? "変更を保存" : "投稿する"}
           </button>
         </div>
       </section>
+      {/* 保存中の暗い膜とローディング */}
+      {saving && (
+        <div className="saving-overlay">
+          <div className="saving-spinner" />
+          <p>{isEditing ? "保存しています…" : "投稿しています…"}</p>
+        </div>
+      )}
     </main>
   );
 }
@@ -876,7 +944,7 @@ function CreatePost({ account, onCancel, onCreate }) {
  *   post … 押された投稿。post.profile に、投稿者の好みが入っている
  * ユーザーID（MG-xxxx）は他人に見せないので、表示しない。
  */
-function ProfileModal({ post, posts, onClose , onOpenPost}) {
+function ProfileModal({ post, posts, onClose, onOpenPost }) {
   // プロフィールがない場合の仮の表示内容
   const profile = post.profile || {
     favoriteFoods: "ラーメン・スイーツ",
@@ -969,7 +1037,19 @@ function MapModal({ post, onClose }) {
  *   （同じボタンをもう一度押すと、本文の表示に戻る）
  */
 
-function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfileDetail }) {
+// 【投稿編集機能の追加】
+// accountId：ログイン中のユーザーID
+// onEdit：編集ボタンを押したときの処理
+function SavedPostModal({
+  post,
+  onClose,
+  onComment,
+  accountName,
+  accountId,
+  onSave,
+  isProfileDetail,
+  onEdit,
+}) {
   // 今何を表示しているか: "photo"（本文）/ "comment" / "map"
   const [activeAction, setActiveAction] = useState("photo");
   const [comment, setComment] = useState("");
@@ -989,6 +1069,17 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfi
         <button className="modal-close" onClick={onClose}>
           ×
         </button>
+
+        {/* 【投稿編集機能の追加】自分の投稿の場合だけ編集ボタンを表示する */}
+        {!isProfileDetail && post.userId === accountId && (
+          <button
+            className="saved-post-edit-button"
+            onClick={() => onEdit(post)}
+          >
+            編集
+          </button>
+        )}
+
         <div className="saved-detail-copy">
           <b>{post.name}</b>
           <Stars value={post.rating} />
@@ -1113,7 +1204,11 @@ function App() {
   const postsLoadSequenceRef = useRef(0);
   const [modalPost, setModalPost] = useState(null);
   const [mapPost, setMapPost] = useState(null);
+  // 【投稿編集機能の追加】
+  // 投稿詳細モーダルで表示している投稿を保持する
   const [savedPost, setSavedPost] = useState(null);
+  // 現在編集している投稿を保持する
+  const [editingPost, setEditingPost] = useState(null);
   const [profileDetailPost, setProfileDetailPost] = useState(null);
   const [socialType, setSocialType] = useState(null);
   const [toast, setToast] = useState("");
@@ -1277,10 +1372,10 @@ function App() {
       post.profile
         ? post
         : {
-            userId: post.userId,
-            name: post.userName,
-            avatar: (post.userName || "も")[0],
-          },
+          userId: post.userId,
+          name: post.userName,
+          avatar: (post.userName || "も")[0],
+        },
     );
 
   // フォロー欄から選んだ相手のプロフィールを開く
@@ -1328,6 +1423,26 @@ function App() {
     }
   };
 
+  // 【投稿編集機能の追加】投稿を更新する
+  const updatePost = async (post) => {
+    try {
+      // Supabaseの投稿情報と写真を更新
+      await updatePostRemote(post);
+
+      // 投稿一覧を読み込み直す
+      await loadPosts();
+
+      // 編集状態を解除してマイページへ戻る
+      setEditingPost(null);
+      setScreen("home");
+      setTab("mypage");
+
+    } catch (e) {
+      console.log("update post error:", e.message);
+      alert("投稿の更新に失敗しました");
+    }
+  };
+
   // 投稿を削除する。Supabaseで消せたら、画面の一覧からも外し、詳細モーダルも閉じる
   const deletePost = async (postId) => {
     const target = posts.find((p) => p.id === postId);
@@ -1362,8 +1477,23 @@ function App() {
 
   // 通常画面では投稿作成・ホーム・マイページを同じapp-shell内へ描画し、下部ナビで切り替える。
   return (
+
     <div className="app-shell">
-      {screen === "create" ? (
+      {/* 【投稿編集機能の追加】編集画面 */}
+      {screen === "edit" ? (
+        <CreatePost
+          key={editingPost?.id || "edit"}
+          account={account}
+          initialPost={editingPost}
+          onCancel={() => {
+            setEditingPost(null);
+            setScreen("home");
+            setTab("mypage");
+          }}
+          // 保存処理は次のステップで追加する
+          onCreate={updatePost}
+        />
+      ) : screen === "create" ? (
         <CreatePost
           account={account}
           onCancel={() => setScreen("home")}
@@ -1407,7 +1537,7 @@ function App() {
       )}
 
       {/* 下部ナビ。投稿作成画面では出さない */}
-      {screen !== "create" && (
+      {screen !== "create" && screen !== "edit" && (
         <nav className="bottom-nav">
           <button
             className={tab === "home" ? "active" : ""}
@@ -1449,6 +1579,16 @@ function App() {
           // 開いたあとにコメントや保存が変わっても反映されるよう、最新の投稿を探して渡す
           post={posts.find((p) => p.id === savedPost.id) || savedPost}
           onClose={() => setSavedPost(null)}
+
+          // 【投稿編集機能の追加】
+          // 編集ボタンを押したとき、対象の投稿を保存して編集画面へ移動する
+          onEdit={(post) => {
+            setEditingPost(post);
+            setSavedPost(null);
+            setScreen("edit");
+            setTab("mypage");
+          }}
+
           onComment={addComment}
           accountName={account?.name}
           accountId={account?.id}
@@ -1508,6 +1648,7 @@ function App() {
 async function cropPostImage(dataUrl, position = { x: 50, y: 50, scale: 1 }) {
   return await new Promise((resolve, reject) => {
     const image = new Image();
+    image.crossOrigin = "anonymous";
     image.onload = () => {
       const targetRatio = 4 / 3;
       let baseWidth = image.width;

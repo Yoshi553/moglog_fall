@@ -1032,3 +1032,24 @@ button {
   object-fit: cover;
   border-radius: 8px;
 }
+
+/* 写真の差し替えボタン: 追加ボタンの反対側（左下）に置く */
+.replace-photo-button {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 4;
+  display: block;
+  margin: 0 !important;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #57aabd; /* 追加ボタン（オレンジ）と見分けるため水色にする */
+  padding: 7px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(43, 75, 82, 0.12);
+  cursor: pointer;
+}
+.replace-photo-button input {
+  display: none;
+}
