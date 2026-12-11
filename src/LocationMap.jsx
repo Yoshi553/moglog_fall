@@ -169,29 +169,7 @@ export function ReverseLocationName({ post, position, fallback = "位置未設�
     )
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((data) => {
-        // 返ってきた住所の部品から、都道府県・市区町村・地区・道路を取り出す
-        // 地域によって項目名が違うので、いくつかの候補から最初にあるものを使う
-        const value = data.address || {};
-        const country = value.country || "";
-        const prefecture = value.state || value.province || "";
-        const county = value.county || "";
-        const city =
-          value.city || value.town || value.village || value.municipality || "";
-        const district =
-          value.city_district || value.suburb || value.neighbourhood || "";
-        const road = value.road || "";
-        const houseNumber = value.house_number || "";
-
-        const parts = [
-          country,
-          prefecture,
-          county,
-          city,
-          district,
-          [road, houseNumber].filter(Boolean).join(""),
-        ].filter((part) => part && !/^\d{3}-?\d{4}$/.test(part));
-
-        setAddress(parts.join(""));
+        setAddress(formatAddressFromNominatim(data));
       })
       .catch(() => setAddress("位置情報を取得できませんでした"));
 
@@ -250,31 +228,7 @@ export async function getFullAddress(position) {
     if (!response.ok) return "";
 
     const data = await response.json();
-    const value = data.address || {};
-    const country = value.country || "";
-    const prefecture = value.state || value.province || "";
-    const county = value.county || "";
-    const city =
-      value.city || value.town || value.village || value.municipality || "";
-    const district =
-      value.city_district || value.suburb || value.neighbourhood || "";
-    const road = value.road || "";
-    const houseNumber = value.house_number || "";
-
-    const parts = [
-      country,
-      prefecture,
-      county,
-      city,
-      district,
-      [road, houseNumber].filter(Boolean).join(""),
-    ].filter((part) =>
-      part &&
-      !/^〒?\d{3}-?\d{4}$/.test(part) &&
-      !/^郵便番号/i.test(part)
-    );
-
-    return parts.join("");
+    return formatAddressFromNominatim(data);
   } catch {
     return "";
   }
@@ -380,7 +334,10 @@ export async function searchPlace(query) {
     const result = data[0];
     return {
       name: result.name || "",
-      address: result.display_name || "",
+      address: await getFullAddress({
+        latitude: Number(result.lat),
+        longitude: Number(result.lon),
+      }),
       gps: {
         latitude: Number(result.lat),
         longitude: Number(result.lon),
@@ -389,4 +346,57 @@ export async function searchPlace(query) {
   } catch {
     return null;
   }
+}
+
+/* ───────────────────────────────────────────────────────────
+ * 8. cleanAddressText ― 住所文字列の整形
+ * ─────────────────────────────────────────────────────────── */
+
+/*
+ * 住所文字列から、郵便番号や句読点を除去し、整形する。
+ *   address … 整形したい住所文字列
+ *
+ * 郵便番号（例: 123-4567）や「郵便番号」という文字列を取り除き、
+ * 余分な空白を削除して、整形された住所を返す。
+ */
+export function cleanAddressText(address) {
+  if (!address) return "";
+  return address
+    .replace(/〒?\d{3}-?\d{4}/g, "")
+    .replace(/郵便番号/g, "")
+    .replace(/[,、]/g, "")
+    .replace(/\s+/g, "")
+    .trim();
+}
+
+/*
+ * Nominatim からの住所データを整形して、表示用の住所文字列を作る。
+ *   data … Nominatim からの住所データ
+ *
+ * 住所の各部品を結合して、整形された住所を返す。
+ * 返す前に、cleanAddressText で郵便番号や句読点を除去する。
+ */
+function formatAddressFromNominatim(data) {
+  const value = data.address || {};
+  const country = value.country || "";
+  const prefecture = value.state || value.province || "";
+  const city =
+    value.city || value.town || value.village || value.municipality || "";
+  const district =
+    value.city_district || value.suburb || value.neighbourhood || "";
+  const road = value.road || "";
+  const houseNumber = value.house_number || "";
+
+  const parts = [
+    country,
+    prefecture,
+    city,
+    district,
+    [road, houseNumber].filter(Boolean).join(""),
+  ].filter(Boolean);
+
+  const formatted = parts.join("");
+  return formatted
+    ? cleanAddressText(formatted)
+    : cleanAddressText(data.display_name);
 }

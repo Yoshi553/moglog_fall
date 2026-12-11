@@ -28,14 +28,11 @@ const BUCKET = "post-images";
 const cleanAddress = (address) => {
   if (!address) return "";
   return address
-    .split(/[,、]/)
-    .map((part) => part.trim())
-    .filter((part) =>
-      part &&
-      !/^〒?\d{3}-?\d{4}/.test(part) &&
-      !/^郵便番号/i.test(part)
-    )
-    .join("");
+    .replace(/〒?\d{3}-?\d{4}/g, "")
+    .replace(/郵便番号/g, "")
+    .replace(/[,、]/g, "")
+    .replace(/\s+/g, "")
+    .trim();
 };
 
 const publicUrl = (path) =>
