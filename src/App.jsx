@@ -989,7 +989,6 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfi
         <button className="modal-close" onClick={onClose}>
           ×
         </button>
-        <img src={post.image} alt={post.location} />
         <div className="saved-detail-copy">
           <b>{post.name}</b>
           <Stars value={post.rating} />
@@ -1045,6 +1044,7 @@ function SavedPostModal({ post, onClose, onComment, accountName, onSave, isProfi
             </div>
           )}
         </div>
+        <img src={post.image} alt={post.location} />
         {/* 下部の切り替えボタン */}
         <div className="saved-actions">
           <button
