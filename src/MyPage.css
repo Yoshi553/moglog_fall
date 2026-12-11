@@ -892,3 +892,11 @@
   text-align: left;
   appearance: none;
 }
+
+/* プロフィールから開いた投稿詳細の写真サイズ */
+.profile-detail-modal > img {
+  width: 100%;
+  max-height: 350px;
+  object-fit: contain;
+  border-radius: 12px;
+}

@@ -39,9 +39,9 @@
   min-height: 100vh;
 }
 
-/* 通知ボタン用に、ヘッダー右側を広く取る */
+/* 通知・フォロー・投稿ボタン用に、ヘッダー右側を広く取る */
 .home-screen .topbar {
-  grid-template-columns: 70px 1fr 150px;
+  grid-template-columns: 70px 1fr 190px;
 }
 .home-header-actions {
   display: flex;
