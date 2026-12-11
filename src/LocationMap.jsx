@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /*
  * =====================================================================
  * LocationMap.jsx ― 地図の表示と、位置情報まわりの関数をまとめたファイル
@@ -148,14 +149,12 @@ export function ReverseLocationName({ post, position, fallback = "位置未設�
   useEffect(() => {
     // ① 店名があるときは、住所を調べず、店名を使う
     if (post?.location?.trim() && post.location !== "場所未設定") {
-      setAddress(post.location);
       return;
     }
 
     // 調べる座標: 直接指定された position を優先し、なければ投稿から取り出す
     const current = position || getPostPosition(post);
     if (!current) {
-      setAddress("");
       return;
     }
 
@@ -170,19 +169,7 @@ export function ReverseLocationName({ post, position, fallback = "位置未設�
     )
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((data) => {
-        // 返ってきた住所の部品から、都道府県・市区町村・地区・道路を取り出す
-        // 地域によって項目名が違うので、いくつかの候補から最初にあるものを使う
-        const value = data.address || {};
-        const prefecture = value.state || value.province || "";
-        const city =
-          value.city || value.town || value.village || value.municipality || "";
-        const district =
-          value.city_district || value.suburb || value.neighbourhood || "";
-        const road = value.road || "";
-        // 空の項目を除いて、スペースでつなぐ
-        setAddress(
-          [prefecture, city, district, road].filter(Boolean).join(" "),
-        );
+        setAddress(formatAddressFromNominatim(data));
       })
       .catch(() => setAddress("位置情報を取得できませんでした"));
 
@@ -223,6 +210,25 @@ export async function getCityName(position) {
     return (
       value.city || value.town || value.village || value.municipality || ""
     );
+  } catch {
+    return "";
+  }
+}
+
+/*
+ * 座標から、詳細な住所文字列を取得する。
+ * 例: 東京都渋谷区神宮前5丁目51-1
+ */
+export async function getFullAddress(position) {
+  if (!position?.latitude || !position?.longitude) return "";
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${position.latitude}&lon=${position.longitude}&zoom=18&accept-language=ja`,
+    );
+    if (!response.ok) return "";
+
+    const data = await response.json();
+    return formatAddressFromNominatim(data);
   } catch {
     return "";
   }
@@ -302,4 +308,95 @@ export default function LocationMap({
       </MapContainer>
     </div>
   );
+}
+
+/* ───────────────────────────────────────────────────────────
+ * 7. searchPlace ― 店名・住所から場所を検索する
+ * ─────────────────────────────────────────────────────────── */
+
+/*
+ * 店名や住所から、場所を検索する。
+ *   query … 店名や住所の文字列
+ *
+ * Nominatim の検索 API を使い、1件だけ結果を返す。
+ * 失敗したり結果がないときは null を返す。
+ */
+export async function searchPlace(query) {
+  if (!query?.trim()) return null;
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ja&q=${encodeURIComponent(query.trim())}`,
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!Array.isArray(data) || data.length === 0) return null;
+
+    const result = data[0];
+    return {
+      name: result.name || "",
+      address: await getFullAddress({
+        latitude: Number(result.lat),
+        longitude: Number(result.lon),
+      }),
+      gps: {
+        latitude: Number(result.lat),
+        longitude: Number(result.lon),
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────
+ * 8. cleanAddressText ― 住所文字列の整形
+ * ─────────────────────────────────────────────────────────── */
+
+/*
+ * 住所文字列から、郵便番号や句読点を除去し、整形する。
+ *   address … 整形したい住所文字列
+ *
+ * 郵便番号（例: 123-4567）や「郵便番号」という文字列を取り除き、
+ * 余分な空白を削除して、整形された住所を返す。
+ */
+export function cleanAddressText(address) {
+  if (!address) return "";
+  return address
+    .replace(/〒?\d{3}-?\d{4}/g, "")
+    .replace(/郵便番号/g, "")
+    .replace(/[,、]/g, "")
+    .replace(/\s+/g, "")
+    .trim();
+}
+
+/*
+ * Nominatim からの住所データを整形して、表示用の住所文字列を作る。
+ *   data … Nominatim からの住所データ
+ *
+ * 住所の各部品を結合して、整形された住所を返す。
+ * 返す前に、cleanAddressText で郵便番号や句読点を除去する。
+ */
+function formatAddressFromNominatim(data) {
+  const value = data.address || {};
+  const country = value.country || "";
+  const prefecture = value.state || value.province || "";
+  const city =
+    value.city || value.town || value.village || value.municipality || "";
+  const district =
+    value.city_district || value.suburb || value.neighbourhood || "";
+  const road = value.road || "";
+  const houseNumber = value.house_number || "";
+
+  const parts = [
+    country,
+    prefecture,
+    city,
+    district,
+    [road, houseNumber].filter(Boolean).join(""),
+  ].filter(Boolean);
+
+  const formatted = parts.join("");
+  return formatted
+    ? cleanAddressText(formatted)
+    : cleanAddressText(data.display_name);
 }

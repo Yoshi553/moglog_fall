@@ -25,6 +25,16 @@ import { supabase } from "./supabase";
 
 const BUCKET = "post-images";
 
+const cleanAddress = (address) => {
+  if (!address) return "";
+  return address
+    .replace(/〒?\d{3}-?\d{4}/g, "")
+    .replace(/郵便番号/g, "")
+    .replace(/[,、]/g, "")
+    .replace(/\s+/g, "")
+    .trim();
+};
+
 const publicUrl = (path) =>
   supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
@@ -72,7 +82,9 @@ const toPost = (row, savedIds) => {
     imagePaths: imagePaths,
 
     location: row.shop_name || "場所未設定",
-    city: row.city || "",
+    address: cleanAddress(row.city),
+    city: cleanAddress(row.city),
+    googleMapUrl: row.google_map_url || "",
     comment: row.comment || "",
 
     createdAt: row.created_at,
@@ -113,7 +125,7 @@ export async function fetchPosts() {
   const { data, error } = await supabase
     .from("posts")
     .select(
-      `id, user_id, image_path, shop_name, city, latitude, longitude, rating, comment, created_at,
+      `id, user_id, image_path, shop_name, city, google_map_url, latitude, longitude, rating, comment, created_at,
        author:profiles!user_id(display_name, favorite_foods, spicy_pref, sweet_pref, strength_pref),
        comments(id, user_id, body, created_at, commenter:profiles!user_id(display_name)),
        post_images(image_path, sort_order)`
@@ -173,7 +185,8 @@ export async function createPostRemote(post) {
           post.location && post.location !== "場所未設定"
             ? post.location
             : null,
-        city: post.city || null,
+        city: post.address || post.city || null,
+        google_map_url: post.googleMapUrl || null,
         latitude: post.gps?.latitude ?? null,
         longitude: post.gps?.longitude ?? null,
         rating: post.rating,

@@ -1053,3 +1053,30 @@ button {
 .replace-photo-button input {
   display: none;
 }
+/* 任意項目と必須項目の枠線 */
+.create-form input.optional-field,
+.create-form textarea.optional-field {
+  border: 1.5px solid #78bfd2;
+  background: #f7fdff;
+}
+.create-form input.optional-field:focus,
+.create-form textarea.optional-field:focus {
+  border-color: #63aec3;
+  box-shadow: 0 0 0 3px rgba(120, 191, 210, 0.16);
+}
+.required-photo {
+  border: 2px solid #d9a09a !important;
+}
+.required-rating {
+  border: 2px solid #d9a09a;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.create-form input.required-field {
+  border-color: #d9a09a;
+}
+.create-form input.required-field:focus {
+  border-color: #c98d87;
+  box-shadow: 0 0 0 3px rgba(217, 160, 154, 0.16);
+}

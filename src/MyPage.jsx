@@ -87,7 +87,10 @@ function Header({ title, onLogout }) {
 export function SocialListModal({ type, onClose, onOpenProfile }) {
   // 友達追加フォームやフォロー申請一覧を表示するかどうか。
   // true：表示する、false：表示しない。
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(type === "follow-actions");
+  const [actionMode, setActionMode] = useState(
+    type === "follow-actions" ? "add" : null,
+  );
 
   // 友達追加時に入力された相手のユーザーIDを保持する。
   const [friendId, setFriendId] = useState("");
@@ -156,7 +159,7 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
    * 空配列にすることで、基本的に初回表示時のみ実行する。
    */
   useEffect(() => {
-    reload();
+    queueMicrotask(reload);
   }, []);
 
   /*
@@ -324,32 +327,65 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
 
         {/* モーダルのタイトルと操作ボタン。 */}
         <div className="social-modal-header">
-          {/* typeに応じてタイトルを切り替える。 */}
-          <h2>{type === "follow" ? "フォロー" : "フォロワー"}</h2>
+          {type !== "follow-actions" && (
+            <h2>{type === "follow" ? "フォロー" : "フォロワー"}</h2>
+          )}
 
-          {type === "follow" ? (
-            // フォロー一覧の場合は友達追加ボタンを表示する。
-            <button
-              className="friend-add-button"
-              onClick={() => setSearchOpen(!searchOpen)}
-            >
-              友達追加
-            </button>
-          ) : (
+          {type === "follow" || type === "follow-actions" ? (
+            <>
+              <button
+                className="friend-add-button"
+                onClick={() => {
+                  if (actionMode === "add") {
+                    setActionMode(null);
+                    setSearchOpen(false);
+                  } else {
+                    setActionMode("add");
+                    setSearchOpen(true);
+                  }
+                }}
+              >
+                友達追加
+              </button>
+              <button
+                className="friend-request-button"
+                onClick={() => {
+                  if (actionMode === "requests") {
+                    setActionMode(null);
+                    setSearchOpen(false);
+                  } else {
+                    setActionMode("requests");
+                    setSearchOpen(true);
+                  }
+                }}
+              >
+                申請確認 {requests.length}
+              </button>
+            </>
+          ) : type !== "follow-actions" ? (
             // フォロワー一覧の場合は申請確認ボタンを表示する。
             // requests.lengthによって未処理の申請数も表示する。
             <button
               className="friend-request-button"
-              onClick={() => setSearchOpen(!searchOpen)}
+              onClick={() => {
+                if (actionMode === "requests") {
+                  setActionMode(null);
+                  setSearchOpen(false);
+                } else {
+                  setActionMode("requests");
+                  setSearchOpen(true);
+                }
+              }}
             >
               申請確認 {requests.length}
             </button>
-          )}
+          ) : null}
         </div>
 
         {/* 友達追加フォーム
             フォロー一覧でsearchOpenがtrueのときだけ表示する。 */}
-        {searchOpen && type === "follow" && (
+        {searchOpen && actionMode === "add" &&
+          (type === "follow" || type === "follow-actions") && (
           <form className="friend-search" onSubmit={sendRequest}>
             {/* フォロー申請する相手のユーザーIDを入力する。 */}
             <input
@@ -367,7 +403,7 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
         {message && <p className="friend-message">{message}</p>}
 
         {/* フォロワー一覧で申請確認を開いている場合の表示。 */}
-        {searchOpen && type === "follower" ? (
+        {searchOpen && actionMode === "requests" ? (
           <div className="friend-request-list">
             {/* 申請が1件以上ある場合は、それぞれの申請を表示する。 */}
             {requests.length ? (
@@ -415,7 +451,7 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
               <p className="empty">申請はありません</p>
             )}
           </div>
-        ) : (
+        ) : type !== "follow-actions" ? (
           // 申請確認画面ではない場合、フォローまたはフォロワー一覧を表示する。
           <div className="social-list">
             {/* typeによって表示する配列を切り替える。
@@ -516,7 +552,7 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
               <p className="empty">まだいません</p>
             )}
           </div>
-        )}
+        ) : null}
       </section>
     </div>
   );
@@ -584,7 +620,6 @@ export default function MyPage({
   account,
   posts,
   counts,
-  onEditProfile,
   onEditPreferences,
   onUpdateName,
   onOpenSavedPost,
@@ -669,20 +704,28 @@ export default function MyPage({
     setSeenFollowing(n);
     try {
       localStorage.setItem(seenKey, String(n));
-    } catch {}
+    } catch {
+      // localStorageが使えない環境では保存を省略する
+    }
   };
 
   // 初回表示時：保存がなければ現在の人数を基準として保存する。
   useEffect(() => {
-    try {
-      if (localStorage.getItem(seenKey) === null) saveSeen(counts.following);
-    } catch {}
+    queueMicrotask(() => {
+      try {
+        if (localStorage.getItem(seenKey) === null) saveSeen(counts.following);
+      } catch {
+        // localStorageが使えない環境では保存を省略する
+      }
+    });
   }, []);
 
   // フォロー解除などで人数が減った場合は基準も下げる。
   useEffect(() => {
-    if (counts.following < seenFollowing) saveSeen(counts.following);
-  }, [counts.following]);
+    if (counts.following < seenFollowing) {
+      queueMicrotask(() => saveSeen(counts.following));
+    }
+  }, [counts.following, seenFollowing, seenKey]);
 
   // フォロー申請の件数を取得し、10秒ごとに更新する。
   useEffect(() => {
