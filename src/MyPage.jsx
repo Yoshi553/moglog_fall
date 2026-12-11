@@ -159,7 +159,7 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
    * 空配列にすることで、基本的に初回表示時のみ実行する。
    */
   useEffect(() => {
-    reload();
+    queueMicrotask(reload);
   }, []);
 
   /*
@@ -620,7 +620,6 @@ export default function MyPage({
   account,
   posts,
   counts,
-  onEditProfile,
   onEditPreferences,
   onUpdateName,
   onOpenSavedPost,
@@ -705,20 +704,28 @@ export default function MyPage({
     setSeenFollowing(n);
     try {
       localStorage.setItem(seenKey, String(n));
-    } catch {}
+    } catch {
+      // localStorageが使えない環境では保存を省略する
+    }
   };
 
   // 初回表示時：保存がなければ現在の人数を基準として保存する。
   useEffect(() => {
-    try {
-      if (localStorage.getItem(seenKey) === null) saveSeen(counts.following);
-    } catch {}
+    queueMicrotask(() => {
+      try {
+        if (localStorage.getItem(seenKey) === null) saveSeen(counts.following);
+      } catch {
+        // localStorageが使えない環境では保存を省略する
+      }
+    });
   }, []);
 
   // フォロー解除などで人数が減った場合は基準も下げる。
   useEffect(() => {
-    if (counts.following < seenFollowing) saveSeen(counts.following);
-  }, [counts.following]);
+    if (counts.following < seenFollowing) {
+      queueMicrotask(() => saveSeen(counts.following));
+    }
+  }, [counts.following, seenFollowing, seenKey]);
 
   // フォロー申請の件数を取得し、10秒ごとに更新する。
   useEffect(() => {
