@@ -1385,7 +1385,7 @@ function App() {
             setSocialType("follower");
           }}
           onOpenFollowing={() => {
-            setSocialType("follow");
+            setSocialType("follow-actions");
           }}
         />
       ) : (
