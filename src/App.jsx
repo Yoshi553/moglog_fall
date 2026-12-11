@@ -1128,6 +1128,7 @@ function SavedPostModal({
   onClose,
   onComment,
   accountName,
+  accountId,
   onSave,
   isProfileDetail,
 }) {
