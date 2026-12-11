@@ -211,10 +211,18 @@ function PostCard({
 
       <hr className="post-divider" />
 
-      {/* ── 本文: アイコンと名前の下、写真の上 ── */}
-      <div className="post-caption">
-        <p className="photo-comment">{post.comment}</p>
+      {/* 店名・住所 */}
+      <div className="post-place">
+        <b className="post-shop-name">{post.location}</b>
+        {post.address && <span className="post-address">{post.address}</span>}
       </div>
+
+      {/* 本文 */}
+      {post.comment && (
+        <div className="post-caption">
+          <p className="photo-comment">{post.comment}</p>
+        </div>
+      )}
 
       <hr className="post-divider" />
 
@@ -240,9 +248,26 @@ function PostCard({
         <button
           className={`post-action-button ${activeAction === "map" ? "active-action" : ""}`}
           aria-label="場所を確認"
-          onClick={() =>
-            setActiveAction((current) => (current === "map" ? "photo" : "map"))
-          }
+          onClick={() => {
+            if (post.googleMapUrl) {
+              window.open(post.googleMapUrl, "_blank", "noopener,noreferrer");
+              return;
+            }
+
+            const position = getPostPosition(post);
+            if (position) {
+              window.open(
+                `https://www.google.com/maps/search/?api=1&query=${position.latitude},${position.longitude}`,
+                "_blank",
+                "noopener,noreferrer",
+              );
+              return;
+            }
+
+            setActiveAction((current) =>
+              current === "map" ? "photo" : "map",
+            );
+          }}
         >
           <span>📍</span>
           <small>場所</small>
@@ -366,13 +391,15 @@ export default function Home({
   }, [accountId]);
 
   useEffect(() => {
-    try {
-      setReadFollowRequestIds(
-        new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]")),
-      );
-    } catch {
-      setReadFollowRequestIds(new Set());
-    }
+    queueMicrotask(() => {
+      try {
+        setReadFollowRequestIds(
+          new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]")),
+        );
+      } catch {
+        setReadFollowRequestIds(new Set());
+      }
+    });
   }, [readFollowRequestsKey]);
 
   useEffect(() => {
@@ -393,13 +420,15 @@ export default function Home({
   });
 
   useEffect(() => {
-    try {
-      setReadCommentIds(
-        new Set(JSON.parse(localStorage.getItem(readStorageKey) || "[]")),
-      );
-    } catch {
-      setReadCommentIds(new Set());
-    }
+    queueMicrotask(() => {
+      try {
+        setReadCommentIds(
+          new Set(JSON.parse(localStorage.getItem(readStorageKey) || "[]")),
+        );
+      } catch {
+        setReadCommentIds(new Set());
+      }
+    });
   }, [readStorageKey]);
 
   useEffect(() => {

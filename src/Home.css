@@ -601,3 +601,27 @@
     border-radius: 18px;
   }
 }
+
+/* 店名・住所行の表示スタイル */
+.post-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 20px;
+  border-bottom: 1px solid #edf2f2;
+}
+.post-shop-name {
+  min-width: 0;
+  color: #4d5d64;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.post-address {
+  min-width: 0;
+  color: #71858b;
+  font-size: 12px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
