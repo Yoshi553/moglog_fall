@@ -314,6 +314,7 @@ function PostCard({
  *   onCreate    … 「＋ 投稿」ボタンを押したとき
  *   accountName … 自分の表示名
  *   accountId   … 自分の内部ID（通知の判定に使う）
+ *   onOpenFollowing … フォロー一覧を開く
  */
 export default function Home({
   posts,
@@ -324,6 +325,7 @@ export default function Home({
   accountName,
   accountId,
   onOpenFollowRequests,
+  onOpenFollowing,
 }) {
   // 絞り込みの選択状態。"all" は「絞り込まない」
   const [ratingFilters, setRatingFilters] = useState([]);
@@ -541,6 +543,13 @@ export default function Home({
         title="もぐろぐ"
         right={
           <div className="home-header-actions">
+            <button
+              className="create-button"
+              type="button"
+              onClick={() => onOpenFollowing?.()}
+            >
+              フォロー
+            </button>
             <button
               className="create-button notification-button"
               type="button"
