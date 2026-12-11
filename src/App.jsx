@@ -55,6 +55,7 @@ import {
   fetchPosts,
   fetchCounts,
   createPostRemote,
+  updatePostRemote, // 【投稿編集機能の追加】
   toggleSaveRemote,
   addCommentRemote,
   deletePostRemote,
@@ -257,10 +258,10 @@ function ProfileSetup({ account, onSave }) {
   const [preferences, setPreferences] = useState(
     account.profile
       ? {
-          辛さ: account.profile["辛さ"] ?? 2,
-          甘さ: account.profile["甘さ"] ?? 2,
-          濃さ: account.profile["濃さ"] ?? 1,
-        }
+        辛さ: account.profile["辛さ"] ?? 2,
+        甘さ: account.profile["甘さ"] ?? 2,
+        濃さ: account.profile["濃さ"] ?? 1,
+      }
       : { 辛さ: 2, 甘さ: 2, 濃さ: 1 },
   );
   const save = () => onSave({ favoriteFoods: foods, ...preferences });
@@ -305,11 +306,11 @@ function ProfileSetup({ account, onSave }) {
                     <span>
                       {key === "濃さ"
                         ? ["薄味", "やや薄", "普通", "やや濃い", "濃い味"][
-                            value
-                          ]
+                        value
+                        ]
                         : ["苦手", "やや苦手", "普通", "やや好き", "好き"][
-                            value
-                          ]}
+                        value
+                        ]}
                     </span>
                   </button>
                 ),
@@ -336,21 +337,39 @@ function ProfileSetup({ account, onSave }) {
  *   ② HEIC形式ならJPEGに変換する
  *   ③ 最大1200pxに縮小し、JPEGに圧縮して画面に表示する
  */
-function CreatePost({ account, onCancel, onCreate }) {
-  const [images, setImages] = useState([]); // 圧縮済みの写真（data URL）
+
+// initialPost：編集対象の投稿情報。新規投稿の場合は null
+function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
+
+  // 【投稿編集機能の追加】
+  // 編集対象の投稿情報があれば編集モードと判断する
+  const isEditing = Boolean(initialPost);
+
+  // 【投稿編集機能の追加】
+  // 編集時は既存の写真を表示し、新規投稿時は空の配列にする
+  const [images, setImages] = useState(
+    initialPost?.images?.length
+      ? initialPost.images
+      : initialPost?.image
+        ? [initialPost.image]
+        : [],
+  );
+  const [saving, setSaving] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0); // プレビュー中の写真番号
   const [touchStartX, setTouchStartX] = useState(null); // スワイプ開始位置
-  const [location, setLocation] = useState(""); // 店名
-  const [address, setAddress] = useState(""); // 住所
-  const [googleMapUrl, setGoogleMapUrl] = useState(""); // Googleマップ共有URL
-  const [city, setCity] = useState(""); // 市区町村（絞り込み用）
-  const [rating, setRating] = useState(0); // 星評価（0〜5、0.5刻み）
-  const [comment, setComment] = useState("");
-  const [gps, setGps] = useState(null); // 位置情報 { latitude, longitude }
-  const [pin, setPin] = useState(null); // 地図上のピンの位置
+  const [location, setLocation] = useState(initialPost?.location || ""); // 店名
+  const [address, setAddress] = useState(initialPost?.address || ""); // 住所
+  const [googleMapUrl, setGoogleMapUrl] = useState(initialPost?.googleMapUrl || ""); // Googleマップ共有URL
+  const [city, setCity] = useState(initialPost?.city || ""); // 市区町村
+  const [rating, setRating] = useState(initialPost?.rating || 0); // 星評価（0〜5、0.5刻み）
+  const [comment, setComment] = useState(initialPost?.comment || ""); // コメント
+  const [gps, setGps] = useState(initialPost?.gps || null); // 位置情報 { latitude, longitude }
+  const [pin, setPin] = useState(initialPost?.pin || null); // 地図上のピンの位置
   const [locationStatus, setLocationStatus] =
     useState("写真を選ぶと位置情報を確認できます");
-  const [cropPositions, setCropPositions] = useState([]); // 各写真の切り抜き位置 { x, y }
+  const [cropPositions, setCropPositions] = useState(() =>
+    images.map(() => ({ x: 50, y: 50, scale: 1 })),
+  ); // 各写真の切り抜き位置 { x, y, scale }
   const [cropDrag, setCropDrag] = useState(null); // ドラッグ開始位置と切り抜き位置
   const activePointers = useRef(new Map());
   const pinchStartDistance = useRef(null);
@@ -372,35 +391,50 @@ function CreatePost({ account, onCancel, onCreate }) {
   };
 
   // 写真が選ばれたときの処理
-  const chooseImage = async (event) => {
-    const files = Array.from(event.target.files);
+  // replaceIndex が数字なら、その番号の写真を差し替える。null なら末尾に追加する
+  const chooseImage = async (event, replaceIndex = null) => {
+    const input = event.target; // await のあとでも使えるよう、最初に取っておく
+    const files = Array.from(input.files);
     if (files.length === 0) return;
 
-    // ① 最初の写真に埋め込まれたGPS情報を読み取る
-    try {
-      const position = await exifr.gps(files[0]);
+    // GPSの住所検索を待たずに、写真の変換とプレビュー表示を進める
+    const updatePhotoLocation = async () => {
+      try {
+        const position = await exifr.gps(files[0]);
 
-      if (position?.latitude != null && position?.longitude != null) {
-        const photoPosition = {
-          latitude: position.latitude,
-          longitude: position.longitude,
-        };
+        if (position?.latitude != null && position?.longitude != null) {
+          const photoPosition = {
+            latitude: position.latitude,
+            longitude: position.longitude,
+          };
 
-        setGps(photoPosition);
-        setPin(photoPosition);
+          setGps(photoPosition);
+          setPin(photoPosition);
 
-        const [fullAddress, cityName] = await Promise.all([
-          getFullAddress(photoPosition),
-          getCityName(photoPosition),
-        ]);
-        setCity(cityName);
-        if (!googleMapUrl.trim()) {
-          if (fullAddress) setAddress(fullAddress);
-          setLocationStatus(
-            "写真から位置情報を取得しました。ピンをドラッグして調整できます。",
-          );
+          const [fullAddress, cityName] = await Promise.all([
+            getFullAddress(photoPosition),
+            getCityName(photoPosition),
+          ]);
+          setCity(cityName);
+          if (!googleMapUrl.trim()) {
+            if (fullAddress) setAddress(fullAddress);
+            setLocationStatus(
+              "写真から位置情報を取得しました。ピンをドラッグして調整できます。",
+            );
+          }
+        } else {
+          setGps(null);
+          setPin(null);
+          setCity("");
+
+          if (!googleMapUrl.trim()) {
+            setAddress("");
+            setLocationStatus(
+              "この写真には位置情報がありません。地図をタップしてピンを設定できます。",
+            );
+          }
         }
-      } else {
+      } catch {
         setGps(null);
         setPin(null);
         setCity("");
@@ -408,107 +442,122 @@ function CreatePost({ account, onCancel, onCreate }) {
         if (!googleMapUrl.trim()) {
           setAddress("");
           setLocationStatus(
-            "この写真には位置情報がありません。地図をタップしてピンを設定できます。",
+            "位置情報を読み取れませんでした。地図をタップしてピンを設定できます。",
           );
         }
       }
-    } catch {
-      setGps(null);
-      setPin(null);
-      setCity("");
-
-      if (!googleMapUrl.trim()) {
-        setAddress("");
-        setLocationStatus(
-          "位置情報を読み取れませんでした。地図をタップしてピンを設定できます。",
-        );
-      }
-    }
+    };
+    void updatePhotoLocation();
 
     // 圧縮した写真を一時的に保存する配列
     const compressedImages = [];
 
     // ② 選択された写真を1枚ずつ処理する
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
 
-      let uploadFile = file;
+        let uploadFile = file;
 
-      // HEIC / HEIF形式かどうかを判定する
-      const isHeic =
-        /\.hei(c|f)$/i.test(file.name) ||
-        file.type === "image/heic" ||
-        file.type === "image/heif";
+        // HEIC / HEIF形式かどうかを判定する
+        const isHeic =
+          /\.hei(c|f)$/i.test(file.name) ||
+          file.type === "image/heic" ||
+          file.type === "image/heif";
 
-      // HEICをJPEGに変換
-      if (isHeic) {
-        try {
-          uploadFile = await heicTo({
-            blob: file,
-            type: "image/jpeg",
-            quality: 0.92,
-          });
-        } catch {
-          alert(
-            "HEIC写真をJPEGに変換できませんでした。JPEG形式でアップロードしてください。",
-          );
-          return;
-        }
-      }
-
-      // ③ 写真を読み込む
-      const compressedImage = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = () => {
-          const img = new Image();
-
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-
-            // 最大サイズを1200pxにする
-            const maxSize = 1200;
-            const scale = Math.min(
-              1,
-              maxSize / Math.max(img.width, img.height),
+        // HEICをJPEGに変換
+        if (isHeic) {
+          try {
+            uploadFile = await heicTo({
+              blob: file,
+              type: "image/jpeg",
+              quality: 0.92,
+            });
+          } catch (error) {
+            console.error("HEIC image conversion failed:", error);
+            input.value = "";
+            alert(
+              "HEIC写真をJPEGに変換できませんでした。JPEG形式でアップロードしてください。",
             );
+            return;
+          }
+        }
 
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
+        // ③ 写真を読み込んで、最大1200pxに縮小・JPEG圧縮する
+        const compressedImage = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
 
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          reader.onload = () => {
+            const img = new Image();
 
-            // JPEG形式に圧縮
-            const compressedImage = canvas.toDataURL("image/jpeg", 0.7);
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
 
-            resolve(compressedImage);
+              const maxSize = 1200;
+              const scale = Math.min(
+                1,
+                maxSize / Math.max(img.width, img.height),
+              );
+
+              canvas.width = img.width * scale;
+              canvas.height = img.height * scale;
+
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+              resolve(canvas.toDataURL("image/jpeg", 0.7));
+            };
+
+            img.onerror = () => reject(new Error("Image decoding failed"));
+            img.src = reader.result;
           };
 
-          img.onerror = () => reject();
-          img.src = reader.result;
-        };
+          reader.onerror = () => reject(new Error("File reading failed"));
 
-        reader.onerror = () => reject();
+          reader.readAsDataURL(uploadFile);
+        });
 
-        reader.readAsDataURL(uploadFile);
-      });
-
-      // 圧縮した写真を配列に追加
-      compressedImages.push(compressedImage);
+        compressedImages.push(compressedImage);
+      }
+    } catch (error) {
+      console.error("Image upload preview failed:", error);
+      input.value = "";
+      alert("写真を読み込めませんでした。別の画像形式でお試しください。");
+      return;
     }
 
-    // すべての写真を画面に反映する
-    setImages((prevImages) => prevImages.concat(compressedImages));
+    // ④ すべての写真を画面に反映する
+    if (replaceIndex != null) {
+      // 差し替え: プレビュー中の1枚を、選んだ写真で置き換える
+      setImages((prev) => [
+        ...prev.slice(0, replaceIndex),
+        ...compressedImages,
+        ...prev.slice(replaceIndex + 1),
+      ]);
+      setCropPositions((prev) => [
+        ...prev.slice(0, replaceIndex),
+        ...compressedImages.map(() => ({ x: 50, y: 50, scale: 1 })),
+        ...prev.slice(replaceIndex + 1),
+      ]);
+    } else {
+      // 追加: 末尾に足す
+      setImages((prev) => prev.concat(compressedImages));
+      setCropPositions((prev) =>
+        prev.concat(compressedImages.map(() => ({ x: 50, y: 50, scale: 1 }))),
+      );
+      setPreviewIndex(images.length); // 追加した最初の写真を表示する
+    }
 
-    setCropPositions((prevPositions) =>
-      prevPositions.concat(
-        compressedImages.map(() => ({ x: 50, y: 50, scale: 1 })),
-      ),
-    );
-
-    setPreviewIndex(0);
+    input.value = ""; // 同じ写真を続けて選べるようにする
   };
+
+  // 「投稿する」を押したときの処理。写真がなければ何もしない
+  // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
+  // 「投稿する」を押したときの処理
+
+  const previewCount = images.length;
+  const currentPreview =
+    previewCount > 0 ? Math.min(previewIndex, previewCount - 1) : 0;
 
   // 選択した写真を1枚削除する
   const deleteImage = (index) => {
@@ -534,8 +583,6 @@ function CreatePost({ account, onCancel, onCreate }) {
     });
   }; // 「投稿する」を押したときの処理。写真がなければ何もしない
 
-  // 渡した内容を、App の createPost が受け取ってSupabaseへ保存する
-  // 「投稿する」を押したときの処理
 
   // スマホで左右にスワイプしたときに、隣の写真へ切り替える
   const handlePreviewTouchStart = (event) => {
@@ -568,35 +615,55 @@ function CreatePost({ account, onCancel, onCreate }) {
       return;
     }
 
-    const croppedImages = await Promise.all(
-      images.map((image, index) =>
-        cropPostImage(
-          image,
-          cropPositions[index] || { x: 50, y: 50, scale: 1 },
+    setSaving(true);
+    try {
+      const croppedImages = await Promise.all(
+        images.map((image, index) =>
+          cropPostImage(
+            image,
+            cropPositions[index] || { x: 50, y: 50, scale: 1 },
+          ),
         ),
-      ),
-    );
+      );
 
-    onCreate({
-      id: `p-${Date.now()}`,
-      userId: account.userId,
-      name: account.name,
-      avatar: account.name[0] || "も",
-      rating,
-      image: croppedImages[0],
-      images: croppedImages,
-      location: location.trim(),
-      address: address.trim(),
-      city,
-      googleMapUrl: googleMapUrl.trim(),
-      comment,
-      comments: [],
-      saved: false,
-      gps,
-      pin,
-    });
+      // 【投稿編集機能の追加】
+      // 編集時は元の投稿情報を引き継ぎ、変更した内容だけを上書きする
+      await onCreate({
+        ...(initialPost || {}),
+
+        // 編集時は元の投稿IDを維持する
+        // 新規投稿の場合だけ新しいIDを発行する
+        id: initialPost?.id || `p-${Date.now()}`,
+
+        // 【投稿編集機能の追加】
+        // 元の投稿者情報を引き継ぐ
+        userId: initialPost?.userId || account.userId,
+        name: initialPost?.name || account.name,
+        avatar: initialPost?.avatar || account.name[0] || "も",
+
+        // 投稿内容
+        rating,
+        image: croppedImages[0],
+        images: croppedImages,
+        location: location.trim(),
+        address: address.trim(),
+        city,
+        googleMapUrl: googleMapUrl.trim(),
+        comment,
+        gps,
+        pin,
+
+        // 新規投稿時のみ初期値を設定する
+        comments: initialPost?.comments || [],
+        saved: initialPost?.saved || false,
+      });
+    } catch (error) {
+      console.error("Error updating post:", error);
+      alert("保存に失敗しました");
+    } finally {
+      setSaving(false);
+    }
   };
-
   // 写真の位置調整と拡大縮小
   const handleCropPointerDown = (event, index) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -663,22 +730,22 @@ function CreatePost({ account, onCancel, onCreate }) {
       prev.map((position, index) =>
         index === cropDrag.index
           ? {
-              ...position,
-              x: Math.max(
-                0,
-                Math.min(
-                  100,
-                  cropDrag.startPosition.x - (dx / rect.width) * 100,
-                ),
+            ...position,
+            x: Math.max(
+              0,
+              Math.min(
+                100,
+                cropDrag.startPosition.x - (dx / rect.width) * 100,
               ),
-              y: Math.max(
-                0,
-                Math.min(
-                  100,
-                  cropDrag.startPosition.y - (dy / rect.height) * 100,
-                ),
+            ),
+            y: Math.max(
+              0,
+              Math.min(
+                100,
+                cropDrag.startPosition.y - (dy / rect.height) * 100,
               ),
-            }
+            ),
+          }
           : position,
       ),
     );
@@ -699,14 +766,16 @@ function CreatePost({ account, onCancel, onCreate }) {
       prev.map((position, i) =>
         i === index
           ? {
-              ...position,
-              scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)),
-            }
+            ...position,
+            scale: Math.max(1, Math.min(3, (position.scale || 1) + delta)),
+          }
           : position,
       ),
     );
   };
 
+  // GoogleマップURLが変更されたときの処理
+  // GoogleマップURLが変更されたときの処理
   // GoogleマップURLが変更されたときの処理
   const handleGoogleMapUrlChange = async (event) => {
     const url = event.target.value;
@@ -719,12 +788,12 @@ function CreatePost({ account, onCancel, onCreate }) {
       return;
     }
 
-    let resolvedUrl = url;
+    let resolvedUrl = url.trim();
     let edgeResult = null;
 
     try {
       const { data, error } = await supabase.functions.invoke("resolve-google-map", {
-        body: { url },
+        body: { url: resolvedUrl },
       });
       if (!error && data) edgeResult = data;
       if (edgeResult?.resolvedUrl) resolvedUrl = edgeResult.resolvedUrl;
@@ -734,59 +803,145 @@ function CreatePost({ account, onCancel, onCreate }) {
 
     if (!edgeResult) {
       try {
-        const response = await fetch(url, { redirect: "follow" });
+        const response = await fetch(resolvedUrl, { redirect: "follow" });
         if (response?.url) resolvedUrl = response.url;
       } catch {
         // 短縮URLの解決が失敗しても入力されたURLの解析を続ける
       }
     }
 
-    let parsed = parseGoogleMapsUrl(resolvedUrl) || parseGoogleMapsUrl(url);
+    const parsed = parseGoogleMapsUrl(resolvedUrl) || parseGoogleMapsUrl(url);
 
     if (!parsed && !edgeResult) {
       setLocationStatus("Googleマップの共有URLとして認識できませんでした。");
       return;
     }
 
-    parsed = parsed || {};
+    const safeParsed = parsed || {};
 
-    let placeName = edgeResult?.name || parsed.name;
+    // タイトルの余分なサフィックス（「 - Google 検索」「 - Google マップ」など）を除去
+    const cleanPlaceName = (str) =>
+      (str || "")
+        .replace(/\s*[-–—|｜]\s*Google\s*(検索|マップ|Maps).*$/i, "")
+        .trim();
 
-    if (edgeResult?.name) setLocation(edgeResult.name);
-    else if (parsed.name) setLocation(parsed.name);
+    let rawName = cleanPlaceName(edgeResult?.name || safeParsed.name || "");
+    let rawAddress = (edgeResult?.address || safeParsed.addressText || "").trim();
 
-    if (edgeResult?.address) setAddress(edgeResult.address);
-    else if (parsed.addressText) setAddress(parsed.addressText);
+    // rawName の中に「店名 + 住所」が混ざっている場合は分離する
+    if (rawName && !rawAddress) {
+      const split = splitNameAndAddress(rawName);
+      if (split.address) {
+        rawName = split.name;
+        rawAddress = split.address;
+      }
+    }
 
-    let gps = parsed.gps;
+    // 店名と住所が逆転していた場合の補正
+    if (looksLikeAddress(rawName) && !rawAddress) {
+      rawAddress = rawName;
+      rawName = "";
+    } else if (rawAddress && !looksLikeAddress(rawAddress) && !rawName) {
+      rawName = rawAddress;
+      rawAddress = "";
+    }
+
+    if (rawName) setLocation(rawName);
+    if (rawAddress) setAddress(rawAddress);
+
+    // 座標（GPS）の取得
+    let nextGps = safeParsed.gps || null;
     if (edgeResult?.latitude != null && edgeResult?.longitude != null) {
-      gps = {
+      nextGps = {
         latitude: Number(edgeResult.latitude),
         longitude: Number(edgeResult.longitude),
       };
     }
 
-    if (gps) {
-      setGps(gps);
-      setPin(gps);
+    // 座標がまだ取れていない場合、住所または店名からジオコーディングで座標・住所を検索する
+    if (!nextGps && (rawAddress || rawName)) {
+      const searchCandidates = [
+        rawAddress,
+        rawName,
+        // スペース区切りの場合、前半（店名・施設名）だけでも試す
+        rawName.split(/[\s ]+/)[0],
+      ].filter((q, idx, arr) => q && q.length >= 2 && arr.indexOf(q) === idx);
+
+      for (const query of searchCandidates) {
+        try {
+          // 1. 国土地理院の住所検索API（日本の住所・施設名に非常に強い）
+          const gsiRes = await fetch(
+            `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(query)}`
+          );
+          if (gsiRes.ok) {
+            const gsiData = await gsiRes.json();
+            const coords = gsiData?.[0]?.geometry?.coordinates;
+            if (Array.isArray(coords) && coords.length >= 2) {
+              // 国土地理院APIは [経度, 緯度] の順で返す
+              nextGps = {
+                latitude: Number(coords[1]),
+                longitude: Number(coords[0]),
+              };
+              if (!rawAddress && gsiData[0]?.properties?.title) {
+                rawAddress = gsiData[0].properties.title;
+                setAddress(rawAddress);
+              }
+              break;
+            }
+          }
+        } catch {
+          // 次の検索手段へ
+        }
+
+        try {
+          // 2. OpenStreetMap Nominatim 検索
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=jp&limit=1`,
+            { headers: { "Accept-Language": "ja" } }
+          );
+          if (geoRes.ok) {
+            const geoData = await geoRes.json();
+            if (geoData?.[0]?.lat && geoData?.[0]?.lon) {
+              nextGps = {
+                latitude: Number(geoData[0].lat),
+                longitude: Number(geoData[0].lon),
+              };
+              break;
+            }
+          }
+        } catch {
+          // 次の候補へ
+        }
+      }
+    }
+
+    if (nextGps) {
+      setGps(nextGps);
+      setPin(nextGps);
       setLocationStatus("Googleマップの共有URLから位置情報を取得しました。");
 
       const [fullAddress, cityName] = await Promise.all([
-        getFullAddress(gps),
-        getCityName(gps),
+        getFullAddress(nextGps),
+        getCityName(nextGps),
       ]);
-      if (fullAddress) setAddress(fullAddress);
-      setCity(cityName);
-    } else if (parsed.addressQuery) {
-      setAddress(parsed.addressQuery);
+      if (fullAddress && (!rawAddress || fullAddress.length > rawAddress.length)) {
+        setAddress(fullAddress);
+      }
+      if (cityName) setCity(cityName);
+    } else if (rawAddress) {
+      setLocationStatus("Googleマップの共有URLから住所を取得しました。");
+    } else if (rawName) {
+      setLocationStatus("店名を取得しました。住所とピン位置は必要に応じて調整してください。");
     }
-
-    if (placeName) setLocation(placeName);
   };
 
   return (
     <main className="create-screen">
-      <Header title="投稿作成" onBack={onCancel} />
+      {/* 【投稿編集機能の追加】編集時と新規投稿時でタイトルを切り替える */}
+      <Header
+        title={isEditing ? "投稿内容の編集" : "投稿作成"}
+        onBack={onCancel}
+      />
       <section className="create-form">
         {/* 写真の選択。0枚のときは「写真を選ぶ」の枠を1つだけ、選んだあとはスライダーを出す */}
         {images.length === 0 ? (
@@ -802,23 +957,18 @@ function CreatePost({ account, onCancel, onCreate }) {
           </label>
         ) : (
           <div className="photo-picker required-photo">
-            <div
-              className="image-slider"
-              onTouchStart={handlePreviewTouchStart}
-              onTouchEnd={handlePreviewTouchEnd}
-            >
+            <div className="image-slider">
               {images.map((image, index) => (
                 <div
-                  className="image-crop-container"
+                  className={`image-crop-container ${index === previewIndex ? "active" : ""
+                    }`}
                   key={index}
-                  style={{ position: "relative" }}
                 >
                   <img
                     src={image}
                     alt={`選択した写真${index + 1}`}
-                    className={`slider-image ${
-                      index === previewIndex ? "active" : ""
-                    }`}
+                    className={`slider-image ${index === previewIndex ? "active" : ""
+                      }`}
                     style={{
                       objectPosition: `${cropPositions[index]?.x}% ${cropPositions[index]?.y}%`,
                       transform: `scale(${cropPositions[index]?.scale || 1})`,
@@ -826,41 +976,42 @@ function CreatePost({ account, onCancel, onCreate }) {
                     }}
                   />
                   {index === previewIndex && (
-                    <button
-                      type="button"
-                      onClick={() => deleteImage(index)}
-                      style={{
-                        position: "absolute",
-                        top: "10px",
-                        right: "10px",
-                        zIndex: 10,
-                        width: "32px",
-                        height: "32px",
-                        borderRadius: "50%",
-                        border: "none",
-                        background: "rgba(0, 0, 0, 0.7)",
-                        color: "white",
-                        fontSize: "22px",
-                        cursor: "pointer",
-                      }}
-                      aria-label="この写真を削除"
-                    >
-                      ×
-                    </button>
+                    <div
+                      className="crop-overlay"
+                      onPointerDown={(event) =>
+                        handleCropPointerDown(event, index)
+                      }
+                      onPointerMove={handleCropPointerMove}
+                      onPointerUp={handleCropPointerUp}
+                      onPointerCancel={handleCropPointerUp}
+                      onWheel={(event) => handleCropWheel(event, index)}
+                      title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
+                    ></div>
                   )}
-                  <div
-                    className="crop-overlay"
-                    onPointerDown={(event) =>
-                      handleCropPointerDown(event, index)
-                    }
-                    onPointerMove={handleCropPointerMove}
-                    onPointerUp={handleCropPointerUp}
-                    onPointerCancel={handleCropPointerUp}
-                    onWheel={(event) => handleCropWheel(event, index)}
-                    title="ドラッグして範囲を調整、ピンチまたはホイールで拡大縮小"
-                  ></div>
                 </div>
               ))}
+
+              <button
+                type="button"
+                onClick={() => deleteImage(currentPreview)}
+                style={{
+                  position: "absolute",
+                  top: "10px",
+                  right: "10px",
+                  zIndex: 10,
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "rgba(0, 0, 0, 0.7)",
+                  color: "white",
+                  fontSize: "22px",
+                  cursor: "pointer",
+                }}
+                aria-label="この写真を削除"
+              >
+                ×
+              </button>
             </div>
             {images.length > 1 && (
               <>
@@ -911,6 +1062,14 @@ function CreatePost({ account, onCancel, onCreate }) {
                 accept="image/*,.heic,.heif"
                 multiple
                 onChange={chooseImage}
+              />
+            </label>
+            <label className="replace-photo-button">
+              ⟳ この写真を差し替え
+              <input
+                type="file"
+                accept="image/*,.heic,.heif"
+                onChange={(event) => chooseImage(event, currentPreview)}
               />
             </label>
           </div>
@@ -1010,12 +1169,25 @@ function CreatePost({ account, onCancel, onCreate }) {
           <button className="create-cancel-button" onClick={onCancel}>
             キャンセル
           </button>
-          <button className="create-submit-button" onClick={submit}>
-            投稿する
+          <button
+            className="create-submit-button"
+            onClick={submit}
+            disabled={saving}
+          >
+            {saving ? "保存中…" : isEditing ? "変更を保存" : "投稿する"}
           </button>
         </div>
       </section>
-    </main>
+      {/* 保存中の暗い膜とローディング */}
+      {
+        saving && (
+          <div className="saving-overlay">
+            <div className="saving-spinner" />
+            <p>{isEditing ? "保存しています…" : "投稿しています…"}</p>
+          </div>
+        )
+      }
+    </main >
   );
 }
 
@@ -1123,6 +1295,9 @@ function MapModal({ post, onClose }) {
  *   （同じボタンをもう一度押すと、本文の表示に戻る）
  */
 
+// 【投稿編集機能の追加】
+// accountId：ログイン中のユーザーID
+// onEdit：編集ボタンを押したときの処理
 function SavedPostModal({
   post,
   onClose,
@@ -1131,6 +1306,7 @@ function SavedPostModal({
   accountId,
   onSave,
   isProfileDetail,
+  onEdit,
 }) {
   // 今何を表示しているか: "photo"（本文）/ "comment" / "map"
   const [activeAction, setActiveAction] = useState("photo");
@@ -1151,6 +1327,17 @@ function SavedPostModal({
         <button className="modal-close" onClick={onClose}>
           ×
         </button>
+
+        {/* 【投稿編集機能の追加】自分の投稿の場合だけ編集ボタンを表示する */}
+        {!isProfileDetail && post.userId === accountId && (
+          <button
+            className="saved-post-edit-button"
+            onClick={() => onEdit(post)}
+          >
+            編集
+          </button>
+        )}
+
         <div className="saved-detail-copy">
           <b>{post.name}</b>
           <Stars value={post.rating} />
@@ -1278,7 +1465,11 @@ function App() {
   const postsLoadSequenceRef = useRef(0);
   const [modalPost, setModalPost] = useState(null);
   const [mapPost, setMapPost] = useState(null);
+  // 【投稿編集機能の追加】
+  // 投稿詳細モーダルで表示している投稿を保持する
   const [savedPost, setSavedPost] = useState(null);
+  // 現在編集している投稿を保持する
+  const [editingPost, setEditingPost] = useState(null);
   const [profileDetailPost, setProfileDetailPost] = useState(null);
   const [socialType, setSocialType] = useState(null);
   const [toast, setToast] = useState("");
@@ -1447,10 +1638,10 @@ function App() {
       post.profile
         ? post
         : {
-            userId: post.userId,
-            name: post.userName,
-            avatar: (post.userName || "も")[0],
-          },
+          userId: post.userId,
+          name: post.userName,
+          avatar: (post.userName || "も")[0],
+        },
     );
 
   // フォロー欄から選んだ相手のプロフィールを開く
@@ -1498,6 +1689,26 @@ function App() {
     }
   };
 
+  // 【投稿編集機能の追加】投稿を更新する
+  const updatePost = async (post) => {
+    try {
+      // Supabaseの投稿情報と写真を更新
+      await updatePostRemote(post);
+
+      // 投稿一覧を読み込み直す
+      await loadPosts();
+
+      // 編集状態を解除してマイページへ戻る
+      setEditingPost(null);
+      setScreen("home");
+      setTab("mypage");
+
+    } catch (e) {
+      console.log("update post error:", e.message);
+      alert("投稿の更新に失敗しました");
+    }
+  };
+
   // 投稿を削除する。Supabaseで消せたら、画面の一覧からも外し、詳細モーダルも閉じる
   const deletePost = async (postId) => {
     const target = posts.find((p) => p.id === postId);
@@ -1532,8 +1743,23 @@ function App() {
 
   // 通常画面では投稿作成・ホーム・マイページを同じapp-shell内へ描画し、下部ナビで切り替える。
   return (
+
     <div className="app-shell">
-      {screen === "create" ? (
+      {/* 【投稿編集機能の追加】編集画面 */}
+      {screen === "edit" ? (
+        <CreatePost
+          key={editingPost?.id || "edit"}
+          account={account}
+          initialPost={editingPost}
+          onCancel={() => {
+            setEditingPost(null);
+            setScreen("home");
+            setTab("mypage");
+          }}
+          // 保存処理は次のステップで追加する
+          onCreate={updatePost}
+        />
+      ) : screen === "create" ? (
         <CreatePost
           account={account}
           onCancel={() => setScreen("home")}
@@ -1580,7 +1806,7 @@ function App() {
       )}
 
       {/* 下部ナビ。投稿作成画面では出さない */}
-      {screen !== "create" && (
+      {screen !== "create" && screen !== "edit" && (
         <nav className="bottom-nav">
           <button
             className={tab === "home" ? "active" : ""}
@@ -1622,6 +1848,16 @@ function App() {
           // 開いたあとにコメントや保存が変わっても反映されるよう、最新の投稿を探して渡す
           post={posts.find((p) => p.id === savedPost.id) || savedPost}
           onClose={() => setSavedPost(null)}
+
+          // 【投稿編集機能の追加】
+          // 編集ボタンを押したとき、対象の投稿を保存して編集画面へ移動する
+          onEdit={(post) => {
+            setEditingPost(post);
+            setSavedPost(null);
+            setScreen("edit");
+            setTab("mypage");
+          }}
+
           onComment={addComment}
           accountName={account?.name}
           accountId={account?.id}
@@ -1681,6 +1917,7 @@ function App() {
 async function cropPostImage(dataUrl, position = { x: 50, y: 50, scale: 1 }) {
   return await new Promise((resolve, reject) => {
     const image = new Image();
+    image.crossOrigin = "anonymous";
     image.onload = () => {
       const targetRatio = 4 / 3;
       let baseWidth = image.width;
@@ -1727,6 +1964,43 @@ async function cropPostImage(dataUrl, position = { x: 50, y: 50, scale: 1 }) {
  * - 座標: URLのクエリパラメータまたはパスから取得
  * - 住所: URLのクエリパラメータ?q=xxx から取得
  */
+// 文字列が「住所」らしいかどうかを判定するヘルパー
+function looksLikeAddress(text) {
+  if (!text) return false;
+  const trimmed = text.trim();
+  // 郵便番号、または都道府県名、または「日本、」で始まる場合は住所とみなす
+  return (
+    /^〒?\d{3}-?\d{4}/.test(trimmed) ||
+    /^(日本[、,\s]*)?(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/.test(trimmed) ||
+    /[都道府県].*[市区町村郡]/.test(trimmed)
+  );
+}
+
+// 1つの文字列に「店名」と「住所」が混ざっている場合に分離するヘルパー
+function splitNameAndAddress(rawText) {
+  const text = (rawText || "").replace(/\+/g, " ").trim();
+  if (!text) return { name: "", address: "" };
+
+  // パターンA: 「店名 〒123-4567 東京都...」または「店名 日本、東京都...」のように後ろに住所が続く場合
+  const addrStartMatch = text.match(
+    /\s+(〒?\d{3}-?\d{4}.*|日本[、,\s]+.*|(?:北海道|東京都|(?:大阪|京都)府|.{2,3}県)[^\s]*[市区町村郡].*)$/
+  );
+  if (addrStartMatch && addrStartMatch.index > 0) {
+    return {
+      name: text.slice(0, addrStartMatch.index).trim(),
+      address: addrStartMatch[1].trim(),
+    };
+  }
+
+  // パターンB: 文字列全体が住所そのものの場合
+  if (looksLikeAddress(text)) {
+    return { name: "", address: text };
+  }
+
+  // パターンC: 住所の要素がない場合は店名とみなす
+  return { name: text, address: "" };
+}
+
 function parseGoogleMapsUrl(rawUrl) {
   const value = (rawUrl || "").trim();
   if (!value) return null;
@@ -1745,7 +2019,9 @@ function parseGoogleMapsUrl(rawUrl) {
     host !== "google.com" &&
     host !== "maps.app.goo.gl" &&
     host !== "goo.gl" &&
-    !host.endsWith(".google.co.jp")
+    host !== "share.google" &&
+    !host.endsWith(".google.co.jp") &&
+    !host.endsWith(".google.com")
   ) {
     return null;
   }
@@ -1770,7 +2046,9 @@ function parseGoogleMapsUrl(rawUrl) {
   for (const key of ["q", "query", "ll", "daddr"]) {
     const candidate = parsed.searchParams.get(key);
     if (candidate) {
-      const coordinateMatch = candidate.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+      const coordinateMatch = candidate.match(
+        /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
+      );
       if (coordinateMatch) {
         latitude = Number(coordinateMatch[1]);
         longitude = Number(coordinateMatch[2]);
@@ -1781,35 +2059,65 @@ function parseGoogleMapsUrl(rawUrl) {
 
   let name = "";
   let addressText = "";
+
+  const decodePart = (part) => {
+    try {
+      return decodeURIComponent(part).replace(/\+/g, " ").trim();
+    } catch {
+      return part.replace(/\+/g, " ").trim();
+    }
+  };
+
+  // 1. /place/xxx の解析
   const placeMatch = parsed.pathname.match(/\/place\/([^/]+)(?:\/([^/]+))?/);
   if (placeMatch) {
-    const decodePart = (part) => {
-      try {
-        return decodeURIComponent(part).replace(/\+/g, " ").trim();
-      } catch {
-        return part.replace(/\+/g, " ").trim();
-      }
-    };
-    name = decodePart(placeMatch[1]);
-    if (placeMatch[2]) addressText = decodePart(placeMatch[2]);
+    const firstPart = decodePart(placeMatch[1]);
+    const split = splitNameAndAddress(firstPart);
+    name = split.name;
+    addressText = split.address;
+
+    if (!addressText && placeMatch[2] && !placeMatch[2].startsWith("@")) {
+      addressText = decodePart(placeMatch[2]);
+    }
   }
 
+  // 2. クエリパラメータ (?q= など) の解析
   const addressQuery =
     parsed.searchParams.get("q") ||
     parsed.searchParams.get("query") ||
     parsed.searchParams.get("daddr") ||
     "";
 
-  if (!name && addressQuery) {
-    const parts = addressQuery.split(/[,、]/).map((part) => part.trim()).filter(Boolean);
-    name = parts[0] || addressQuery;
-    if (parts.length > 1) addressText = parts.slice(1).join("");
+  if (addressQuery && !/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(addressQuery.trim())) {
+    const parts = addressQuery
+      .split(/[,、]/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    if (parts.length >= 2) {
+      // 「店名, 住所」または「日本, 〒..., 住所, 店名」のようなカンマ区切りを判定
+      const addressParts = [];
+      const nameParts = [];
+      for (const p of parts) {
+        if (p === "日本" || looksLikeAddress(p)) {
+          addressParts.push(p);
+        } else {
+          nameParts.push(p);
+        }
+      }
+      if (!name && nameParts.length > 0) name = nameParts[0];
+      if (!addressText && addressParts.length > 0) {
+        addressText = addressParts.filter((p) => p !== "日本").join(" ");
+      }
+    } else {
+      const split = splitNameAndAddress(addressQuery);
+      if (!name && split.name) name = split.name;
+      if (!addressText && split.address) addressText = split.address;
+    }
   }
 
   const gps =
-    latitude != null && longitude != null
-      ? { latitude, longitude }
-      : null;
+    latitude != null && longitude != null ? { latitude, longitude } : null;
 
   return { name, addressText, addressQuery, gps };
 }

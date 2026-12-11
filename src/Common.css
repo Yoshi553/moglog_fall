@@ -416,11 +416,16 @@ button {
   width: 100%;
   height: 100%;
   position: relative;
-  touch-action: pan-y;
+  touch-action: none; /* スワイプで画像を切り替えるとき、ページがスクロールしないようにする */
 }
 .image-crop-container {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+.image-crop-container.active {
+  z-index: 1;
+  pointer-events: auto;
 }
 .crop-overlay {
   position: absolute;
@@ -464,7 +469,8 @@ button {
 .slider-indicator {
   position: absolute;
   top: 10px;
-  right: 10px;
+  left: 10px;
+  right: auto;
   z-index: 3;
   min-width: 48px;
   padding: 5px 8px;
@@ -1033,6 +1039,26 @@ button {
   border-radius: 8px;
 }
 
+/* 写真の差し替えボタン: 追加ボタンの反対側（左下）に置く */
+.replace-photo-button {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 4;
+  display: block;
+  margin: 0 !important;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #57aabd; /* 追加ボタン（オレンジ）と見分けるため水色にする */
+  padding: 7px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(43, 75, 82, 0.12);
+  cursor: pointer;
+}
+.replace-photo-button input {
+  display: none;
+}
 /* 任意項目と必須項目の枠線 */
 .create-form input.optional-field,
 .create-form textarea.optional-field {

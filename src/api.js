@@ -104,9 +104,9 @@ const toPost = (row, savedIds) => {
     gps:
       row.latitude != null && row.longitude != null
         ? {
-            latitude: row.latitude,
-            longitude: row.longitude,
-          }
+          latitude: row.latitude,
+          longitude: row.longitude,
+        }
         : null,
 
     profile: {
@@ -226,6 +226,102 @@ export async function createPostRemote(post) {
     throw error;
   }
 }
+
+// 【投稿編集機能の追加】既存の投稿を更新する
+export async function updatePostRemote(post) {
+  const me = await getMe();
+
+  // 新しい写真を取得
+  const images =
+    post.images && post.images.length > 0
+      ? post.images
+      : [post.image];
+
+  // 更新前の写真の保存先を記録しておく
+  const oldPaths =
+    post.imagePaths && post.imagePaths.length > 0
+      ? post.imagePaths
+      : post.imagePath
+        ? [post.imagePath]
+        : [];
+
+  const newPaths = [];
+
+  try {
+    // ① 新しい写真をStorageにアップロード
+    for (let i = 0; i < images.length; i++) {
+      const blob = await (await fetch(images[i])).blob();
+      const path = `${me.id}/${Date.now()}-${i}.jpg`;
+
+      const { error: upError } = await supabase.storage
+        .from(BUCKET)
+        .upload(path, blob, { contentType: "image/jpeg" });
+
+      if (upError) throw upError;
+
+      newPaths.push(path);
+    }
+
+    // ② 投稿情報を更新
+    const { error: postError } = await supabase
+      .from("posts")
+      .update({
+        image_path: newPaths[0],
+        shop_name:
+          post.location && post.location !== "場所未設定"
+            ? post.location
+            : null,
+        city: post.city || null,
+        latitude: post.gps?.latitude ?? null,
+        longitude: post.gps?.longitude ?? null,
+        rating: post.rating,
+        comment: post.comment || null,
+      })
+      .eq("id", post.id)
+      .eq("user_id", me.id);
+
+    if (postError) throw postError;
+
+    // ③ 古い写真情報を削除
+    const { error: deleteError } = await supabase
+      .from("post_images")
+      .delete()
+      .eq("post_id", post.id);
+
+    if (deleteError) throw deleteError;
+
+    // ④ 新しい複数写真の情報を保存
+    const imageRows = newPaths.map((path, index) => ({
+      post_id: post.id,
+      image_path: path,
+      sort_order: index,
+    }));
+
+    const { error: imageError } = await supabase
+      .from("post_images")
+      .insert(imageRows);
+
+    if (imageError) throw imageError;
+
+    // ⑤ 更新が成功したら古い写真をStorageから削除
+    if (oldPaths.length > 0) {
+      const { error: removeError } = await supabase.storage
+        .from(BUCKET)
+        .remove(oldPaths);
+
+      if (removeError) console.error("古い写真の削除エラー:", removeError);
+    }
+
+  } catch (error) {
+    // 新しい写真のアップロードに失敗した場合などに備えて削除
+    if (newPaths.length > 0) {
+      await supabase.storage.from(BUCKET).remove(newPaths);
+    }
+
+    throw error;
+  }
+}
+
 
 // 投稿を削除する
 export async function deletePostRemote(post) {
