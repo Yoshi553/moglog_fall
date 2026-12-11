@@ -1384,6 +1384,9 @@ function App() {
             setScreen("home");
             setSocialType("follower");
           }}
+          onOpenFollowing={() => {
+            setSocialType("follow");
+          }}
         />
       ) : (
         <MyPage
