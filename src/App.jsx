@@ -581,7 +581,7 @@ function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
 
       return prevIndex;
     });
-  }; // 「投稿する」を押したときの処理。写真がなければ何もしない
+  }; // 「投稿する」を押したときの処理
 
 
   // スマホで左右にスワイプしたときに、隣の写真へ切り替える
@@ -820,22 +820,25 @@ function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
     const safeParsed = parsed || {};
 
     // タイトルの余分なサフィックス（「 - Google 検索」「 - Google マップ」など）を除去
-    const cleanPlaceName = (str) =>
-      (str || "")
+    const cleanPlaceName = (str) => {
+      const value = (str || "")
         .replace(/\s*[-–—|｜]\s*Google\s*(検索|マップ|Maps).*$/i, "")
+        .replace(/\u3000/g, " ")
         .trim();
+
+      const split = splitNameAndAddress(value);
+      return split.name || (split.address ? "" : value);
+    };
 
     let rawName = cleanPlaceName(edgeResult?.name || safeParsed.name || "");
     let rawAddress = (edgeResult?.address || safeParsed.addressText || "").trim();
 
-    // rawName の中に「店名 + 住所」が混ざっている場合は分離する
-    if (rawName && !rawAddress) {
-      const split = splitNameAndAddress(rawName);
-      if (split.address) {
-        rawName = split.name;
-        rawAddress = split.address;
-      }
-    }
+    // 店名候補や住所候補に完全な文字列が混ざっている場合も再分離する
+    const rawNameSplit = splitNameAndAddress(
+      edgeResult?.name || safeParsed.name || ""
+    );
+    if (rawNameSplit.name) rawName = rawNameSplit.name;
+    if (!rawAddress && rawNameSplit.address) rawAddress = rawNameSplit.address;
 
     // 店名と住所が逆転していた場合の補正
     if (looksLikeAddress(rawName) && !rawAddress) {
@@ -1978,26 +1981,63 @@ function looksLikeAddress(text) {
 
 // 1つの文字列に「店名」と「住所」が混ざっている場合に分離するヘルパー
 function splitNameAndAddress(rawText) {
-  const text = (rawText || "").replace(/\+/g, " ").trim();
+  const text = (rawText || "")
+    .replace(/\+/g, " ")
+    .replace(/\u3000/g, " ")
+    .trim();
   if (!text) return { name: "", address: "" };
 
-  // パターンA: 「店名 〒123-4567 東京都...」または「店名 日本、東京都...」のように後ろに住所が続く場合
+  const removePostalCode = (address) =>
+    (address || "")
+      .replace(/^〒?\d{3}-?\d{4}\s*/, "")
+      .replace(/^日本[、,\s]+/, "")
+      .trim();
+
+  // 「〒305-0035 茨城県つくば市松代１丁目７−８ レミーのハンバーグ食堂」
+  // の末尾だけを店名、郵便番号と店名を除いた部分を住所として返す
+  const postalAtStart = text.match(/^〒?\d{3}-?\d{4}\s+(.+)$/);
+  if (postalAtStart) {
+    const remainder = postalAtStart[1].replace(/\s+/g, " ").trim();
+    const pieces = remainder.split(/\s+/);
+
+    if (pieces.length >= 2) {
+      const possibleName = pieces.at(-1);
+      const possibleAddress = pieces.slice(0, -1).join(" ").trim();
+      if (looksLikeAddress(possibleAddress)) {
+        return { name: possibleName, address: removePostalCode(possibleAddress) };
+      }
+    }
+
+    const prefectureMatch = remainder.match(/(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/);
+    if (prefectureMatch?.index != null) {
+      const afterPrefecture = remainder.slice(prefectureMatch.index);
+      const storePieces = afterPrefecture.split(/\s+/);
+      if (storePieces.length >= 2) {
+        return {
+          name: storePieces.at(-1),
+          address: removePostalCode(remainder.slice(0, remainder.length - storePieces.at(-1).length).trim()),
+        };
+      }
+    }
+
+    return { name: "", address: removePostalCode(remainder) };
+  }
+
+  // 「店名 〒123-4567 東京都...」のように店名が先にある形式
   const addrStartMatch = text.match(
     /\s+(〒?\d{3}-?\d{4}.*|日本[、,\s]+.*|(?:北海道|東京都|(?:大阪|京都)府|.{2,3}県)[^\s]*[市区町村郡].*)$/
   );
   if (addrStartMatch && addrStartMatch.index > 0) {
     return {
       name: text.slice(0, addrStartMatch.index).trim(),
-      address: addrStartMatch[1].trim(),
+      address: removePostalCode(addrStartMatch[1].trim()),
     };
   }
 
-  // パターンB: 文字列全体が住所そのものの場合
   if (looksLikeAddress(text)) {
-    return { name: "", address: text };
+    return { name: "", address: removePostalCode(text) };
   }
 
-  // パターンC: 住所の要素がない場合は店名とみなす
   return { name: text, address: "" };
 }
 

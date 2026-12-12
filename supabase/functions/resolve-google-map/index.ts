@@ -49,6 +49,11 @@ function extractFromUrl(url: string) {
     const parts = value.split(/[,、]/).map((part) => part.trim()).filter(Boolean);
     if (!name) name = parts[0] || decodeText(value);
     if (parts.length > 1) address = parts.slice(1).join("、");
+    if (parts.length === 1) {
+      const split = splitNameAndAddress(value);
+      if (split.name) name = split.name;
+      if (split.address) address = split.address;
+    }
   }
 
   const placeMatch = parsed.pathname.match(/\/place\/([^/]+)(?:\/([^/]+))?/);
@@ -69,6 +74,63 @@ function extractMeta(html: string, property: string) {
   const reversePattern = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${escaped}["']`, "i");
   const reverse = html.match(reversePattern);
   return reverse ? decodeText(reverse[1].replace(/&amp;/g, "&")) : "";
+}
+
+function splitNameAndAddress(text: string) {
+  const value = decodeText(text).replace(/\+/g, " ").replace(/\u3000/g, " ").trim();
+  if (!value) return { name: "", address: "" };
+
+  const removePostalCode = (address: string) =>
+    address
+      .replace(/^〒?\d{3}-?\d{4}\s*/, "")
+      .replace(/^日本[、,\s]+/, "")
+      .trim();
+
+  const postalAtStart = value.match(/^〒?\d{3}-?\d{4}\s+(.+)$/);
+  if (postalAtStart) {
+    const remainder = postalAtStart[1].replace(/\s+/g, " ").trim();
+    const pieces = remainder.split(/\s+/);
+
+    if (pieces.length >= 2) {
+      const possibleName = pieces.at(-1);
+      const possibleAddress = pieces.slice(0, -1).join(" ").trim();
+      if (/^(日本[、,\s]*)?(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/.test(possibleAddress)) {
+        return { name: possibleName, address: removePostalCode(possibleAddress) };
+      }
+    }
+
+    const prefectureMatch = remainder.match(/(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/);
+    if (prefectureMatch?.index != null) {
+      const beforeName = remainder.slice(0, prefectureMatch.index);
+      const storeText = remainder.slice(prefectureMatch.index);
+      const storePieces = storeText.split(/\s+/);
+      if (storePieces.length >= 2) {
+        const possibleAddress = storePieces.slice(0, -1).join(" ").trim();
+        const possibleName = storePieces.at(-1);
+        if (possibleAddress && possibleName) {
+          return { name: possibleName, address: removePostalCode(`${beforeName}${possibleAddress}`) };
+        }
+      }
+    }
+
+    return { name: "", address: removePostalCode(remainder) };
+  }
+
+  const addrStartMatch = value.match(
+    /\s+(〒?\d{3}-?\d{4}.*|日本[、,\s]+.*|(?:北海道|東京都|(?:大阪|京都)府|.{2,3}県)[^\s]*[市区町村郡].*)$/
+  );
+  if (addrStartMatch && addrStartMatch.index > 0) {
+    return {
+      name: value.slice(0, addrStartMatch.index).trim(),
+      address: removePostalCode(addrStartMatch[1].trim()),
+    };
+  }
+
+  if (/^(日本[、,\s]*)?(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/.test(value)) {
+    return { name: "", address: removePostalCode(value) };
+  }
+
+  return { name: value, address: "" };
 }
 
 Deno.serve(async (request: Request) => {
@@ -113,6 +175,10 @@ Deno.serve(async (request: Request) => {
         .trim();
     }
     if (!result.address) result.address = ogDescription;
+
+    const { name: qName, address: qAddress } = splitNameAndAddress(parsed.searchParams.get("q") || "");
+    if (qName && !result.name) result.name = qName;
+    if (qAddress && !result.address) result.address = qAddress;
 
     return new Response(JSON.stringify({ ...result, resolvedUrl }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
