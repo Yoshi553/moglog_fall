@@ -77,57 +77,52 @@ function extractMeta(html: string, property: string) {
 }
 
 function splitNameAndAddress(text: string) {
-  const value = decodeText(text).replace(/\+/g, " ").replace(/\u3000/g, " ").trim();
+  const value = decodeText(text)
+    .replace(/\+/g, " ")
+    .replace(/\u3000/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!value) return { name: "", address: "" };
+
+  const normalizeForAddress = (address: string) =>
+    address
+      .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
+      .replace(/[－－−]/g, "-");
 
   const removePostalCode = (address: string) =>
     address
       .replace(/^〒?\d{3}-?\d{4}\s*/, "")
+      .replace(/^〒?\d{3}-?\d{4}/, "")
       .replace(/^日本[、,\s]+/, "")
       .trim();
 
-  const postalAtStart = value.match(/^〒?\d{3}-?\d{4}\s+(.+)$/);
-  if (postalAtStart) {
-    const remainder = postalAtStart[1].replace(/\s+/g, " ").trim();
-    const pieces = remainder.split(/\s+/);
+  const valueWithoutPostal = value.replace(/^〒?\d{3}-?\d{4}\s*/, "").trim();
+  const normalized = normalizeForAddress(valueWithoutPostal);
 
-    if (pieces.length >= 2) {
-      const possibleName = pieces.at(-1);
-      const possibleAddress = pieces.slice(0, -1).join(" ").trim();
-      if (/^(日本[、,\s]*)?(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/.test(possibleAddress)) {
-        return { name: possibleName, address: removePostalCode(possibleAddress) };
-      }
+  const housePatterns = [
+    /\d+丁目\d+(?:番地?|号)?(?:-\d+)?/,
+    /\d+-\d+(?:-\d+)?/,
+    /\d+番地?\d*(?:-\d+)*/,
+  ];
+
+  for (const pattern of housePatterns) {
+    const match = normalized.match(pattern);
+    if (match?.index == null) continue;
+
+    const addressEnd = match.index + match[0].length;
+    const address = valueWithoutPostal.slice(0, addressEnd).trim();
+    const storeName = valueWithoutPostal.slice(addressEnd).trim();
+
+    if (/(都|道|府|県)/.test(address)) {
+      return {
+        name: storeName,
+        address: removePostalCode(address),
+      };
     }
-
-    const prefectureMatch = remainder.match(/(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/);
-    if (prefectureMatch?.index != null) {
-      const beforeName = remainder.slice(0, prefectureMatch.index);
-      const storeText = remainder.slice(prefectureMatch.index);
-      const storePieces = storeText.split(/\s+/);
-      if (storePieces.length >= 2) {
-        const possibleAddress = storePieces.slice(0, -1).join(" ").trim();
-        const possibleName = storePieces.at(-1);
-        if (possibleAddress && possibleName) {
-          return { name: possibleName, address: removePostalCode(`${beforeName}${possibleAddress}`) };
-        }
-      }
-    }
-
-    return { name: "", address: removePostalCode(remainder) };
   }
 
-  const addrStartMatch = value.match(
-    /\s+(〒?\d{3}-?\d{4}.*|日本[、,\s]+.*|(?:北海道|東京都|(?:大阪|京都)府|.{2,3}県)[^\s]*[市区町村郡].*)$/
-  );
-  if (addrStartMatch && addrStartMatch.index > 0) {
-    return {
-      name: value.slice(0, addrStartMatch.index).trim(),
-      address: removePostalCode(addrStartMatch[1].trim()),
-    };
-  }
-
-  if (/^(日本[、,\s]*)?(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/.test(value)) {
-    return { name: "", address: removePostalCode(value) };
+  if (/^(日本[、,\s]*)?(北海道|東京都|(?:大阪|京都)府|.{2,3}県)/.test(valueWithoutPostal)) {
+    return { name: "", address: removePostalCode(valueWithoutPostal) };
   }
 
   return { name: value, address: "" };
