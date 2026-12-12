@@ -339,7 +339,13 @@ function ProfileSetup({ account, onSave }) {
  */
 
 // initialPost：編集対象の投稿情報。新規投稿の場合は null
-function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
+function CreatePost({
+  account,
+  onCancel,
+  onCreate,
+  initialPost = null,
+  initialGoogleMapUrl = "",
+}) {
 
   // 【投稿編集機能の追加】
   // 編集対象の投稿情報があれば編集モードと判断する
@@ -359,7 +365,7 @@ function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
   const [touchStartX, setTouchStartX] = useState(null); // スワイプ開始位置
   const [location, setLocation] = useState(initialPost?.location || ""); // 店名
   const [address, setAddress] = useState(initialPost?.address || ""); // 住所
-  const [googleMapUrl, setGoogleMapUrl] = useState(initialPost?.googleMapUrl || ""); // Googleマップ共有URL
+  const [googleMapUrl, setGoogleMapUrl] = useState(initialPost?.googleMapUrl || initialGoogleMapUrl); // Googleマップ共有URL
   const [city, setCity] = useState(initialPost?.city || ""); // 市区町村
   const [rating, setRating] = useState(initialPost?.rating || 0); // 星評価（0〜5、0.5刻み）
   const [comment, setComment] = useState(initialPost?.comment || ""); // コメント
@@ -938,6 +944,14 @@ function CreatePost({ account, onCancel, onCreate, initialPost = null }) {
     }
   };
 
+  useEffect(() => {
+    if (initialGoogleMapUrl && !initialPost) {
+      void handleGoogleMapUrlChange({ target: { value: initialGoogleMapUrl } });
+    }
+    // 共有リンクを画面表示時に一度だけ解析する。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <main className="create-screen">
       {/* 【投稿編集機能の追加】編集時と新規投稿時でタイトルを切り替える */}
@@ -1441,6 +1455,65 @@ function SavedPostModal({
 /* ───────────────────────────────────────────────────────────
  * 5. App 本体
  * ─────────────────────────────────────────────────────────── */
+function readSharedGoogleMapUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const isShareLaunch =
+    params.get("source") === "share" ||
+    params.has("share_url") ||
+    params.has("url") ||
+    params.has("text");
+  const candidates = [
+    params.get("share_url"),
+    params.get("url"),
+    params.get("text"),
+    params.get("title"),
+  ]
+    .filter(Boolean)
+    .flatMap((value) => {
+      const directUrls = value.match(/https?:\/\/[^\s<>]+/g);
+      if (directUrls) return directUrls;
+
+      // Shortcuts may encode the shared URL once for the query and once more
+      // while constructing the destination URL. Decode up to three layers.
+      let decoded = value.trim();
+      for (let i = 0; i < 3 && !/^https?:\/\//i.test(decoded); i += 1) {
+        try {
+          const next = decodeURIComponent(decoded);
+          if (next === decoded) break;
+          decoded = next;
+        } catch {
+          break;
+        }
+      }
+      return decoded.match(/https?:\/\/[^\s<>]+/g) || [decoded];
+    })
+    .map((value) => value.replace(/[),.]+$/, ""));
+  const sharedUrl = candidates.find((value) => {
+    try {
+      const host = new URL(value).hostname.toLowerCase();
+      return (
+        host.includes("google.") ||
+        host === "goo.gl" ||
+        host.endsWith("goo.gl") ||
+        host === "g.page" ||
+        host.endsWith(".g.page")
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  if (sharedUrl) sessionStorage.setItem("moglog_shared_google_map_url", sharedUrl);
+  if (isShareLaunch) {
+    window.history.replaceState(
+      {},
+      document.title,
+      `${window.location.pathname}${window.location.hash}`,
+    );
+  }
+  return sharedUrl || sessionStorage.getItem("moglog_shared_google_map_url") || "";
+}
+
 function App() {
   /*
    * ── 状態（state）の一覧 ──
@@ -1456,12 +1529,21 @@ function App() {
    *   socialType… フォロー一覧モーダルの種類（"follow" / "follower"）
    *   toast     … 画面下に一時的に出す通知文
    */
+  const [sharedGoogleMapUrl, setSharedGoogleMapUrl] = useState(
+    () => readSharedGoogleMapUrl(),
+  );
   const [account, setAccount] = useState(() =>
     JSON.parse(localStorage.getItem("moglog_current") || "null"),
   );
   // 起動時の画面: ログイン済みなら（好み設定が済んでいれば）ホーム、なければ好み設定。未ログインならログイン画面
   const [screen, setScreen] = useState(
-    account ? (account.profile ? "home" : "setup") : "auth",
+    account
+      ? account.profile
+        ? sharedGoogleMapUrl
+          ? "create"
+          : "home"
+        : "setup"
+      : "auth",
   );
   const [tab, setTab] = useState("home");
   const [posts, setPosts] = useState([]);
@@ -1535,7 +1617,7 @@ function App() {
   const login = (nextAccount) => {
     setAccount(nextAccount);
     localStorage.setItem("moglog_current", JSON.stringify(nextAccount));
-    setScreen(nextAccount.profile ? "home" : "setup");
+    setScreen(nextAccount.profile ? (sharedGoogleMapUrl ? "create" : "home") : "setup");
   };
 
   // 好み設定をSupabaseのprofilesへ保存する
@@ -1563,7 +1645,7 @@ function App() {
     const next = { ...account, profile };
     setAccount(next);
     localStorage.setItem("moglog_current", JSON.stringify(next));
-    setScreen("home");
+    setScreen(sharedGoogleMapUrl ? "create" : "home");
   };
 
   // 表示名をSupabaseのprofilesへ保存する（マイページの「プロフィール編集」から）
@@ -1684,6 +1766,8 @@ function App() {
     try {
       await createPostRemote(post);
       await loadPosts();
+      sessionStorage.removeItem("moglog_shared_google_map_url");
+      setSharedGoogleMapUrl("");
       setScreen("home");
       setTab("home");
     } catch (e) {
@@ -1764,8 +1848,14 @@ function App() {
         />
       ) : screen === "create" ? (
         <CreatePost
+          key={sharedGoogleMapUrl || "create"}
           account={account}
-          onCancel={() => setScreen("home")}
+          initialGoogleMapUrl={sharedGoogleMapUrl}
+          onCancel={() => {
+            sessionStorage.removeItem("moglog_shared_google_map_url");
+            setSharedGoogleMapUrl("");
+            setScreen("home");
+          }}
           onCreate={createPost}
         />
       ) : tab === "home" ? (
