@@ -165,7 +165,7 @@ function PhotoCarousel({ post }) {
  *   "comment" … コメント一覧と入力欄（💬）
  *   "map"     … 場所の地図（📍）
  */
-function PostCard({
+export function PostCard({
   post,
   onSave,
   onComment,
