@@ -250,16 +250,15 @@ export function PostCard({
           aria-label="場所を確認"
           onClick={() => {
             if (post.googleMapUrl) {
-              window.open(post.googleMapUrl, "_blank", "noopener,noreferrer");
+              // 同じタブから開くと、Googleマップから戻ったとき元の画面に戻れる。
+              window.location.assign(post.googleMapUrl);
               return;
             }
 
             const position = getPostPosition(post);
             if (position) {
-              window.open(
+              window.location.assign(
                 `https://www.google.com/maps/search/?api=1&query=${position.latitude},${position.longitude}`,
-                "_blank",
-                "noopener,noreferrer",
               );
               return;
             }
