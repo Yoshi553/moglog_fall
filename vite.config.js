@@ -41,8 +41,11 @@ export default defineConfig({
             purpose: 'any maskable',
           },
         ],
-        // 将来はここへ share_target を追加し、Googleマップ共有URLを受け取れる。
-        // action: '/', method: 'GET', params: { title: 'title', text: 'text', url: 'url' }
+        share_target: {
+          action: '/?source=share',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
       },
       workbox: {
         navigateFallback: '/index.html',
