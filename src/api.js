@@ -272,6 +272,7 @@ export async function updatePostRemote(post) {
             ? post.location
             : null,
         city: post.city || null,
+        google_map_url: post.googleMapUrl || null,
         latitude: post.gps?.latitude ?? null,
         longitude: post.gps?.longitude ?? null,
         rating: post.rating,
