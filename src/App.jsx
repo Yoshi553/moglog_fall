@@ -45,7 +45,7 @@ import LocationMap, {
 } from "./LocationMap.jsx";
 // heic-to … iPhoneのHEIC形式の写真を、ブラウザで扱えるJPEGに変換する
 import { heicTo } from "heic-to";
-import Home from "./Home.jsx";
+import Home, { PostCard } from "./Home.jsx";
 import MyPage, { SocialListModal } from "./MyPage.jsx";
 import { supabase } from "./supabase";
 // 登録・ログインの処理（auth.js）
@@ -64,42 +64,6 @@ import {
 /* ───────────────────────────────────────────────────────────
  * 2. 小さな表示部品
  * ─────────────────────────────────────────────────────────── */
-
-/* 星評価を「⭐️」の形で表示する（SavedPostModal で使用） */
-
-/* 星による評価表示 */
-function Stars({ value }) {
-  // 評価を0〜5の範囲に制限し、0.5単位に丸める
-  const rating = Math.max(
-    0,
-    Math.min(5, Math.round(Number(value ?? 0) * 2) / 2),
-  );
-
-  // 星の画像
-  const starImages = {
-    full: "/image/star-full.png",
-    half: "/image/star-half.png",
-    empty: "/image/star-empty.png",
-  };
-
-  return (
-    <span className="stars" aria-label={`評価 ${rating}`}>
-      {Array.from({ length: 5 }, (_, i) => {
-        const remaining = rating - i;
-
-        // 星の種類を判定
-        const type =
-          remaining >= 1 ? "full" : remaining >= 0.5 ? "half" : "empty";
-
-        return (
-          <img key={i} src={starImages[type]} alt="" className="star-icon" />
-        );
-      })}
-
-      <span className="star-value">{rating.toFixed(1)}</span>
-    </span>
-  );
-}
 
 /*
  * 画面上部の共通ヘッダー
@@ -1311,128 +1275,30 @@ function SavedPostModal({
   isProfileDetail,
   onEdit,
 }) {
-  // 今何を表示しているか: "photo"（本文）/ "comment" / "map"
-  const [activeAction, setActiveAction] = useState("photo");
-  const [comment, setComment] = useState("");
-  const addComment = (event) => {
-    event.preventDefault();
-    if (!comment.trim()) return;
-    onComment(post.id, comment.trim());
-    setComment("");
-  };
-
   return (
     <div className="overlay" onClick={onClose}>
       <section
-        className={`saved-detail-modal ${isProfileDetail ? "profile-detail-modal" : ""}`}
+        className="post-detail-modal"
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="modal-close" onClick={onClose}>
-          ×
-        </button>
-
-        {/* 【投稿編集機能の追加】自分の投稿の場合だけ編集ボタンを表示する */}
-        {!isProfileDetail && post.userId === accountId && (
-          <button
-            className="saved-post-edit-button"
-            onClick={() => onEdit(post)}
-          >
-            編集
-          </button>
-        )}
-
-        <div className="saved-detail-copy">
-          <b>{post.name}</b>
-          <Stars value={post.rating} />
-          <h3>
-            <ReverseLocationName post={post} />
-          </h3>
-          {/* 本文 */}
-          {activeAction === "photo" && (
-            <p className="saved-photo-comment">
-              {post.comment || "コメントはありません"}
-            </p>
+        <div className="post-detail-modal-toolbar">
+          {!isProfileDetail && post.userId === accountId && (
+            <button className="post-detail-edit" onClick={() => onEdit(post)}>
+              編集
+            </button>
           )}
-          {/* コメント一覧。自分のコメントは右（mine）、他の人は左（other） */}
-          {activeAction === "comment" && (
-            <div className="comments-panel">
-              {post.comments.map((item, index) => {
-                const isMine = item.userId
-                  ? item.userId === accountId
-                  : item.name === accountName;
-                return (
-                  <div
-                    className={`chat-row ${isMine ? "mine" : "other"}`}
-                    key={
-                      item.id ||
-                      `${item.userId || item.name}-${item.createdAt || index}`
-                    }
-                  >
-                    <span className="chat-avatar">⚪</span>
-                    <div className="chat-bubble">
-                      <b>{item.name}</b>
-                      <span>{item.text}</span>
-                    </div>
-                  </div>
-                );
-              })}
-              {post.comments.length === 0 && (
-                <p className="no-comments">まだコメントはありません</p>
-              )}
-              <form className="comment-form" onSubmit={addComment}>
-                <input
-                  value={comment}
-                  onChange={(event) => setComment(event.target.value)}
-                  placeholder="コメントを書く"
-                />
-                <button>送信</button>
-              </form>
-            </div>
-          )}
-          {/* 地図 */}
-          {activeAction === "map" && (
-            <div className="inline-place">
-              <b>
-                <ReverseLocationName post={post} />
-              </b>
-              <LocationMap post={post} className="inline-location-map" />
-            </div>
-          )}
-        </div>
-        <img src={post.image} alt={post.location} />
-        {/* 下部の切り替えボタン */}
-        <div className="saved-actions">
-          <button
-            className={activeAction === "comment" ? "active-action" : ""}
-            onClick={() =>
-              setActiveAction((current) =>
-                current === "comment" ? "photo" : "comment",
-              )
-            }
-          >
-            <span className="action-icon">💬</span>
-            <span className="action-label">コメント</span>
-          </button>
-          <button
-            className={activeAction === "map" ? "active-action" : ""}
-            onClick={() =>
-              setActiveAction((current) =>
-                current === "map" ? "photo" : "map",
-              )
-            }
-          >
-            <span className="action-icon">📍</span>
-            <span className="action-label">場所確認</span>
-          </button>
-          <button
-            className={post.saved ? "active-save-action" : ""}
-            onClick={() => onSave(post.id)}
-            aria-label="保存"
-          >
-            <span className="action-icon">📁</span>
-            <span className="action-label">保存</span>
+          <button className="post-detail-close" onClick={onClose} aria-label="閉じる">
+            ×
           </button>
         </div>
+        <PostCard
+          post={post}
+          onSave={onSave}
+          onComment={onComment}
+          onProfile={() => {}}
+          accountName={accountName}
+          accountId={accountId}
+        />
       </section>
     </div>
   );
