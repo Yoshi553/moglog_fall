@@ -100,6 +100,40 @@
   font-size: 11px;
 }
 
+.mypage-screen .shortcut-install-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 12px 14px 0;
+  padding: 14px;
+  border: 1px solid #f2d7bd;
+  border-radius: 16px;
+  background: #fffaf4;
+  text-align: center;
+}
+
+.mypage-screen .shortcut-install-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.mypage-screen .shortcut-install-card p {
+  margin: 0;
+  color: #8a7567;
+  font-size: 11px;
+}
+
 /* ───────────────────────────────────────────────────────────
  * 3. 私の好み
  *    白いカードの中に、見出し・好きな食べ物・辛さ/甘さ/濃さをまとめる。
