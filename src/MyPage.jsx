@@ -25,6 +25,8 @@ import {
 // 保存した投稿・自分の投稿を、最初に表示しておく枚数（1行目の3枚）。
 // 「▼」を押すと、すべて表示する。
 const PREVIEW_COUNT = 3;
+const IOS_SHORTCUT_URL =
+  "https://www.icloud.com/shortcuts/ade0b735d41f496d8275226679525f37";
 
 /* =========================================================
    ① 共通ヘッダー
@@ -645,6 +647,10 @@ export default function MyPage({
   // accountの中に保存されているプロフィール情報を取り出す。
   // 好きな食べ物や辛さ・甘さ・濃さなどの情報を表示するときに使う。
   const profile = account.profile;
+  const isAppleMobile =
+    typeof navigator !== "undefined" &&
+    (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
   /* -------------------------------------------------------
      ③-2 マイページ内で使用するstate
@@ -892,6 +898,19 @@ export default function MyPage({
           プロフィール編集
         </button>
       </section>
+
+      {isAppleMobile && (
+        <section className="shortcut-install-card">
+          <a
+            className="shortcut-install-button"
+            href={IOS_SHORTCUT_URL}
+            aria-label="iPhone用のもぐろぐショートカットを追加する"
+          >
+            ショートカットを追加する <span aria-hidden="true">↗</span>
+          </a>
+          <p>Googleマップの共有から、お店を投稿できます</p>
+        </section>
+      )}
 
       {/* ---------------------------------------------------
          ④-4 フォロー数・フォロワー数・投稿数

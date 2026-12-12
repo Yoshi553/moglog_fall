@@ -362,7 +362,6 @@ function CreatePost({
   );
   const [saving, setSaving] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0); // プレビュー中の写真番号
-  const [touchStartX, setTouchStartX] = useState(null); // スワイプ開始位置
   const [location, setLocation] = useState(initialPost?.location || ""); // 店名
   const [address, setAddress] = useState(initialPost?.address || ""); // 住所
   const [googleMapUrl, setGoogleMapUrl] = useState(initialPost?.googleMapUrl || initialGoogleMapUrl); // Googleマップ共有URL
@@ -589,22 +588,6 @@ function CreatePost({
     });
   }; // 「投稿する」を押したときの処理
 
-
-  // スマホで左右にスワイプしたときに、隣の写真へ切り替える
-  const handlePreviewTouchStart = (event) => {
-    setTouchStartX(event.touches[0].clientX);
-  };
-
-  const handlePreviewTouchEnd = (event) => {
-    if (touchStartX == null) return;
-    const diff = event.changedTouches[0].clientX - touchStartX;
-    if (diff <= -40) {
-      setPreviewIndex((prev) => Math.min(prev + 1, images.length - 1));
-    } else if (diff >= 40) {
-      setPreviewIndex((prev) => Math.max(prev - 1, 0));
-    }
-    setTouchStartX(null);
-  };
 
   // 投稿する処理（選択した切り抜き位置で写真を実際にトリミングする）
   const submit = async () => {
@@ -945,12 +928,15 @@ function CreatePost({
   };
 
   useEffect(() => {
-    if (initialGoogleMapUrl && !initialPost) {
+    if (!initialGoogleMapUrl || initialPost) return undefined;
+
+    // URL解析は初期描画の後に開始し、入力値を同期的に変更しない。
+    const timer = window.setTimeout(() => {
       void handleGoogleMapUrlChange({ target: { value: initialGoogleMapUrl } });
-    }
-    // 共有リンクを画面表示時に一度だけ解析する。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [initialGoogleMapUrl, initialPost]);
 
   return (
     <main className="create-screen">

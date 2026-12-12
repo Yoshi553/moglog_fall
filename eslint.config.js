@@ -39,7 +39,7 @@ export default defineConfig([
   // distはViteでアプリをビルドしたときに生成されるフォルダ。
   // ビルド後のファイルは自動生成されたものなので、
   // 通常は自分でESLintによるチェックを行う必要がない。
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'dev-dist']),
 
 
   /* -------------------------------------------------------
