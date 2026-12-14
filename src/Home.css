@@ -601,3 +601,21 @@
     border-radius: 18px;
   }
 }
+
+/* コメント削除ボタン */
+.delete-comment-button {
+  border: none;
+  background: transparent;
+  color: #999;
+  font-size: 13px;
+  padding: 4px;
+  margin-left: 5px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: 0.2s;
+}
+
+.delete-comment-button:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}

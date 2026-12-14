@@ -56,6 +56,7 @@ import {
   createPostRemote,
   toggleSaveRemote,
   addCommentRemote,
+  deleteCommentRemote,
   deletePostRemote,
 } from "./api";
 
@@ -1020,7 +1021,9 @@ function SavedPostModal({
   post,
   onClose,
   onComment,
+  onDeleteComment,
   accountName,
+  accountId,
   onSave,
   isProfileDetail,
 }) {
@@ -1075,6 +1078,18 @@ function SavedPostModal({
                       <b>{item.name}</b>
                       <span>{item.text}</span>
                     </div>
+                    {isMine && item.id && (
+                      <button
+                        className="delete-comment-button"
+                        onClick={() => {
+                          if (window.confirm("このコメントを削除しますか？")) {
+                            onDeleteComment(item.id);
+                          }
+                        }}
+                      >
+                        削除
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -1329,6 +1344,22 @@ function App() {
     );
   };
 
+  const deleteComment = async (commentId) => {
+    try {
+      await deleteCommentRemote(commentId);
+
+      setPosts((old) =>
+        old.map((post) => ({
+          ...post,
+          comments: post.comments.filter((item) => item.id !== commentId),
+        })),
+      );
+    } catch (e) {
+      console.log("comment delete error:", e.message);
+      alert("コメントの削除に失敗しました");
+    }
+  };
+
   // 投稿者のプロフィールモーダルを開く
   // 投稿にプロフィールが入っていればそれを使い、なければ（自分の投稿のときだけ）自分のプロフィールを使う
   const openProfile = (post) =>
@@ -1433,6 +1464,7 @@ function App() {
           posts={posts}
           onSave={toggleSave}
           onComment={addComment}
+          onDeleteComment={deleteComment}
           onProfile={openProfile}
           onMap={setMapPost}
           onCreate={() => setScreen("create")}
@@ -1512,6 +1544,7 @@ function App() {
           post={posts.find((p) => p.id === savedPost.id) || savedPost}
           onClose={() => setSavedPost(null)}
           onComment={addComment}
+          onDeleteComment={deleteComment}
           accountName={account?.name}
           accountId={account?.id}
           onSave={(id) => {
@@ -1551,6 +1584,7 @@ function App() {
           }
           onClose={() => setProfileDetailPost(null)}
           onComment={addComment}
+          onDeleteComment={deleteComment}
           accountName={account?.name}
           isProfileDetail={true}
           accountId={account?.id}
