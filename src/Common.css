@@ -416,11 +416,16 @@ button {
   width: 100%;
   height: 100%;
   position: relative;
-  touch-action: pan-y;
+  touch-action: none; /* スワイプで画像を切り替えるとき、ページがスクロールしないようにする */
 }
 .image-crop-container {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+.image-crop-container.active {
+  z-index: 1;
+  pointer-events: auto;
 }
 .crop-overlay {
   position: absolute;
@@ -464,7 +469,8 @@ button {
 .slider-indicator {
   position: absolute;
   top: 10px;
-  right: 10px;
+  left: 10px;
+  right: auto;
   z-index: 3;
   min-width: 48px;
   padding: 5px 8px;
@@ -752,6 +758,55 @@ button {
   position: relative;
   border: 2px solid #b9dde5;
 }
+
+/* マイページから開く投稿詳細。ホームと同じ幅の投稿カードをそのまま表示する */
+.post-detail-modal {
+  width: min(560px, 100vw);
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  box-sizing: border-box;
+  padding: 8px 10px 24px;
+}
+
+.post-detail-modal-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 6px;
+}
+
+.post-detail-modal-toolbar button {
+  min-width: 38px;
+  height: 38px;
+  border: 1px solid #e5eeee;
+  border-radius: 12px;
+  background: white;
+  color: #60747b;
+  font-weight: 800;
+  box-shadow: 0 3px 12px rgba(61, 78, 82, 0.12);
+}
+
+.post-detail-modal-toolbar .post-detail-edit {
+  padding: 0 12px;
+  color: #c87542;
+}
+
+.post-detail-modal-toolbar .post-detail-close {
+  font-size: 22px;
+}
+
+.post-detail-modal .post-card {
+  width: 100%;
+  flex: 0 0 auto;
+}
 /* 右上の「×」ボタン */
 .modal-close {
   position: absolute;
@@ -1014,7 +1069,8 @@ button {
   }
   .profile-modal,
   .map-modal,
-  .saved-detail-modal {
+  .saved-detail-modal,
+  .post-detail-modal {
     border-radius: 24px;
   }
 }
@@ -1031,4 +1087,52 @@ button {
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: 8px;
+}
+
+/* 写真の差し替えボタン: 追加ボタンの反対側（左下）に置く */
+.replace-photo-button {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 4;
+  display: block;
+  margin: 0 !important;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #57aabd; /* 追加ボタン（オレンジ）と見分けるため水色にする */
+  padding: 7px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(43, 75, 82, 0.12);
+  cursor: pointer;
+}
+.replace-photo-button input {
+  display: none;
+}
+/* 任意項目と必須項目の枠線 */
+.create-form input.optional-field,
+.create-form textarea.optional-field {
+  border: 1.5px solid #78bfd2;
+  background: #f7fdff;
+}
+.create-form input.optional-field:focus,
+.create-form textarea.optional-field:focus {
+  border-color: #63aec3;
+  box-shadow: 0 0 0 3px rgba(120, 191, 210, 0.16);
+}
+.required-photo {
+  border: 2px solid #d9a09a !important;
+}
+.required-rating {
+  border: 2px solid #d9a09a;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.create-form input.required-field {
+  border-color: #d9a09a;
+}
+.create-form input.required-field:focus {
+  border-color: #c98d87;
+  box-shadow: 0 0 0 3px rgba(217, 160, 154, 0.16);
 }

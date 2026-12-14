@@ -165,7 +165,7 @@ function PhotoCarousel({ post }) {
  *   "comment" … コメント一覧と入力欄（💬）
  *   "map"     … 場所の地図（📍）
  */
-function PostCard({
+export function PostCard({
   post,
   onSave,
   onComment,
@@ -212,10 +212,18 @@ function PostCard({
 
       <hr className="post-divider" />
 
-      {/* ── 本文: アイコンと名前の下、写真の上 ── */}
-      <div className="post-caption">
-        <p className="photo-comment">{post.comment}</p>
+      {/* 店名・住所 */}
+      <div className="post-place">
+        <b className="post-shop-name">{post.location}</b>
+        {post.address && <span className="post-address">{post.address}</span>}
       </div>
+
+      {/* 本文 */}
+      {post.comment && (
+        <div className="post-caption">
+          <p className="photo-comment">{post.comment}</p>
+        </div>
+      )}
 
       <hr className="post-divider" />
 
@@ -241,9 +249,25 @@ function PostCard({
         <button
           className={`post-action-button ${activeAction === "map" ? "active-action" : ""}`}
           aria-label="場所を確認"
-          onClick={() =>
-            setActiveAction((current) => (current === "map" ? "photo" : "map"))
-          }
+          onClick={() => {
+            if (post.googleMapUrl) {
+              // 同じタブから開くと、Googleマップから戻ったとき元の画面に戻れる。
+              window.location.assign(post.googleMapUrl);
+              return;
+            }
+
+            const position = getPostPosition(post);
+            if (position) {
+              window.location.assign(
+                `https://www.google.com/maps/search/?api=1&query=${position.latitude},${position.longitude}`,
+              );
+              return;
+            }
+
+            setActiveAction((current) =>
+              current === "map" ? "photo" : "map",
+            );
+          }}
         >
           <span>📍</span>
           <small>場所</small>
@@ -385,13 +409,15 @@ export default function Home({
   }, [accountId]);
 
   useEffect(() => {
-    try {
-      setReadFollowRequestIds(
-        new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]")),
-      );
-    } catch {
-      setReadFollowRequestIds(new Set());
-    }
+    queueMicrotask(() => {
+      try {
+        setReadFollowRequestIds(
+          new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]")),
+        );
+      } catch {
+        setReadFollowRequestIds(new Set());
+      }
+    });
   }, [readFollowRequestsKey]);
 
   useEffect(() => {
@@ -412,13 +438,15 @@ export default function Home({
   });
 
   useEffect(() => {
-    try {
-      setReadCommentIds(
-        new Set(JSON.parse(localStorage.getItem(readStorageKey) || "[]")),
-      );
-    } catch {
-      setReadCommentIds(new Set());
-    }
+    queueMicrotask(() => {
+      try {
+        setReadCommentIds(
+          new Set(JSON.parse(localStorage.getItem(readStorageKey) || "[]")),
+        );
+      } catch {
+        setReadCommentIds(new Set());
+      }
+    });
   }, [readStorageKey]);
 
   useEffect(() => {

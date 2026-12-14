@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#fffaf4"/>
+  <rect x="28" y="28" width="456" height="456" rx="112" fill="none" stroke="#ffc9a7" stroke-width="26"/>
+
+  <g font-family="Hiragino Kaku Gothic ProN, Hiragino Sans, Yu Gothic, sans-serif" font-size="112" font-weight="800">
+    <text x="220" y="246" text-anchor="middle" fill="#ed8648">も</text>
+    <text x="350" y="246" text-anchor="middle" fill="#ed8648">ぐ</text>
+    <text x="220" y="376" text-anchor="middle" fill="#72c8d9">ろ</text>
+    <text x="350" y="376" text-anchor="middle" fill="#72c8d9">ぐ</text>
+  </g>
+</svg>
