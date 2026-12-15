@@ -431,6 +431,19 @@ export async function fetchPendingFollowing() {
   return data.map((r) => r.followee.id);
 }
 
+// 自分が投稿したコメントを削除する
+export async function deleteCommentRemote(commentId) {
+  const me = await getMe();
+
+  const { error } = await supabase
+    .from("comments")
+    .delete()
+    .eq("id", commentId)
+    .eq("user_id", me.id);
+
+  if (error) throw error;
+}
+
 // 自分をフォローしている人（フォロワー）の一覧（承認済みのみ）
 export async function fetchFollowers() {
   const me = await getMe();

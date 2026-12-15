@@ -58,6 +58,7 @@ import {
   updatePostRemote, // 【投稿編集機能の追加】
   toggleSaveRemote,
   addCommentRemote,
+  deleteCommentRemote,
   deletePostRemote,
 } from "./api";
 
@@ -1269,6 +1270,7 @@ function SavedPostModal({
   post,
   onClose,
   onComment,
+  onDeleteComment,
   accountName,
   accountId,
   onSave,
@@ -1316,7 +1318,105 @@ function SavedPostModal({
               編集
             </button>
           )}
-          <button className="post-detail-close" onClick={onClose} aria-label="閉じる">
+          {/* コメント一覧。自分のコメントは右（mine）、他の人は左（other） */}
+          {activeAction === "comment" && (
+            <div className="comments-panel">
+              {post.comments.map((item, index) => {
+                const isMine = item.userId
+                  ? item.userId === accountId
+                  : item.name === accountName;
+                return (
+                  <div
+                    className={`chat-row ${isMine ? "mine" : "other"}`}
+                    key={
+                      item.id ||
+                      `${item.userId || item.name}-${item.createdAt || index}`
+                    }
+                  >
+                    <span className="chat-avatar">⚪</span>
+                    <div className="chat-bubble">
+                      <b>{item.name}</b>
+                      <span>{item.text}</span>
+                    </div>
+                    {isMine && item.id && (
+                      <button
+                        className="delete-comment-button"
+                        onClick={() => {
+                          if (window.confirm("このコメントを削除しますか？")) {
+                            onDeleteComment(item.id);
+                          }
+                        }}
+                      >
+                        削除
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {post.comments.length === 0 && (
+                <p className="no-comments">まだコメントはありません</p>
+              )}
+              <form className="comment-form" onSubmit={addComment}>
+                <input
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                  placeholder="コメントを書く"
+                />
+                <button>送信</button>
+              </form>
+            </div>
+          )}
+          {/* 地図 */}
+          {activeAction === "map" && (
+            <div className="inline-place">
+              <b>
+                <ReverseLocationName post={post} />
+              </b>
+              <LocationMap post={post} className="inline-location-map" />
+            </div>
+          )}
+        </div>
+        <img src={post.image} alt={post.location} />
+        {/* 下部の切り替えボタン */}
+        <div className="saved-actions">
+          <button
+            className={activeAction === "comment" ? "active-action" : ""}
+            onClick={() =>
+              setActiveAction((current) =>
+                current === "comment" ? "photo" : "comment",
+              )
+            }
+          >
+            <span className="action-icon">💬</span>
+            <span className="action-label">コメント</span>
+          </button>
+
+          <button
+            className={activeAction === "map" ? "active-action" : ""}
+            onClick={() =>
+              setActiveAction((current) =>
+                current === "map" ? "photo" : "map",
+              )
+            }
+          >
+            <span className="action-icon">📍</span>
+            <span className="action-label">場所確認</span>
+          </button>
+
+          <button
+            className={post.saved ? "active-save-action" : ""}
+            onClick={() => onSave(post.id)}
+            aria-label="保存"
+          >
+            <span className="action-icon">📁</span>
+            <span className="action-label">保存</span>
+          </button>
+
+          <button
+            className="post-detail-close"
+            onClick={onClose}
+            aria-label="閉じる"
+          >
             ×
           </button>
         </div>
@@ -1597,6 +1697,22 @@ function App() {
     );
   };
 
+  const deleteComment = async (commentId) => {
+    try {
+      await deleteCommentRemote(commentId);
+
+      setPosts((old) =>
+        old.map((post) => ({
+          ...post,
+          comments: post.comments.filter((item) => item.id !== commentId),
+        })),
+      );
+    } catch (e) {
+      console.log("comment delete error:", e.message);
+      alert("コメントの削除に失敗しました");
+    }
+  };
+
   // 投稿者のプロフィールモーダルを開く
   // 投稿にプロフィールが入っていればそれを使い、なければ（自分の投稿のときだけ）自分のプロフィールを使う
   const openProfile = (post) =>
@@ -1744,6 +1860,7 @@ function App() {
           posts={posts}
           onSave={toggleSave}
           onComment={addComment}
+          onDeleteComment={deleteComment}
           onProfile={openProfile}
           onMap={setMapPost}
           onCreate={() => setScreen("create")}
@@ -1833,6 +1950,7 @@ function App() {
           }}
 
           onComment={addComment}
+          onDeleteComment={deleteComment}
           accountName={account?.name}
           accountId={account?.id}
           onSave={(id) => {
@@ -1872,6 +1990,7 @@ function App() {
           }
           onClose={() => setProfileDetailPost(null)}
           onComment={addComment}
+          onDeleteComment={deleteComment}
           accountName={account?.name}
           isProfileDetail={true}
           accountId={account?.id}

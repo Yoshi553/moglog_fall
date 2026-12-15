@@ -169,6 +169,7 @@ export function PostCard({
   post,
   onSave,
   onComment,
+  onDeleteComment,
   onProfile,
   accountName,
   accountId,
@@ -292,13 +293,28 @@ export function PostCard({
               return (
                 <div
                   className={`chat-row ${isMine ? "mine" : "other"}`}
-                  key={item.id || `${item.userId || item.name}-${item.createdAt || index}`}
+                  key={
+                    item.id ||
+                    `${item.userId || item.name}-${item.createdAt || index}`
+                  }
                 >
                   <span className="chat-avatar">{item.name[0]}</span>
                   <div className="chat-bubble">
                     <b>{item.name}</b>
                     <span>{item.text}</span>
                   </div>
+                  {isMine && item.id && (
+                    <button
+                      className="delete-comment-button"
+                      onClick={() => {
+                        if (window.confirm("このコメントを削除しますか？")) {
+                          onDeleteComment(item.id);
+                        }
+                      }}
+                    >
+                      🗑️
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -344,6 +360,7 @@ export default function Home({
   posts,
   onSave,
   onComment,
+  onDeleteComment,
   onProfile,
   onCreate,
   accountName,
@@ -745,6 +762,7 @@ export default function Home({
             post={post}
             onSave={onSave}
             onComment={onComment}
+            onDeleteComment={onDeleteComment}
             onProfile={onProfile}
             accountName={accountName}
             accountId={accountId}
