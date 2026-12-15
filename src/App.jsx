@@ -1390,6 +1390,7 @@ function SavedPostModal({
             <span className="action-icon">💬</span>
             <span className="action-label">コメント</span>
           </button>
+
           <button
             className={activeAction === "map" ? "active-action" : ""}
             onClick={() =>
@@ -1401,6 +1402,7 @@ function SavedPostModal({
             <span className="action-icon">📍</span>
             <span className="action-label">場所確認</span>
           </button>
+
           <button
             className={post.saved ? "active-save-action" : ""}
             onClick={() => onSave(post.id)}
@@ -1408,7 +1410,13 @@ function SavedPostModal({
           >
             <span className="action-icon">📁</span>
             <span className="action-label">保存</span>
-          <button className="post-detail-close" onClick={onClose} aria-label="閉じる">
+          </button>
+
+          <button
+            className="post-detail-close"
+            onClick={onClose}
+            aria-label="閉じる"
+          >
             ×
           </button>
         </div>
