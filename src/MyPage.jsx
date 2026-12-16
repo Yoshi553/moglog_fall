@@ -990,7 +990,7 @@ export default function MyPage({
           )}
         </div>
 
-        <div>
+        <div className="saved-post-grid">
           {/* 保存した投稿が1件以上ある場合。 */}
           {saved.length ? (
             // 表示する分（最初は3枚、開いたら全部）を1つずつ表示する。

@@ -483,6 +483,69 @@
   gap: 8px;
 }
 
+/* 投稿一覧のグリッドとボタン色の最終指定 */
+.mypage-screen .saved-post-grid,
+.mypage-screen .own-post-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  align-items: stretch;
+}
+
+.mypage-screen .saved-post-grid > button,
+.mypage-screen .own-post-grid > .own-post-item {
+  width: 100% !important;
+  min-width: 0 !important;
+  aspect-ratio: 1 !important;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.mypage-screen .saved-post-grid > .empty {
+  grid-column: 1 / -1;
+  white-space: normal;
+  text-align: center;
+}
+
+.mypage-screen .own-post-grid > .empty {
+  grid-column: 1 / -1;
+}
+
+.mypage-screen .edit-profile,
+.mypage-screen .preference-header button,
+.mypage-screen .expand-toggle {
+  background: #fff5ea !important;
+  color: #c87542 !important;
+  border-color: #f2c79f !important;
+}
+
+.mypage-screen .delete-mode-button,
+.mypage-screen .delete-selected-button {
+  background: #ffe9e6 !important;
+  color: #a94f43 !important;
+  border: 1px solid #efbfb8 !important;
+}
+
+.mypage-screen .delete-selected-button:disabled {
+  background: #f2f2f2 !important;
+  color: #9a9a9a !important;
+  border-color: #dddddd !important;
+  opacity: 0.55;
+}
+
+@media (max-width: 699px) {
+  .mypage-screen .saved-post-grid,
+  .mypage-screen .own-post-grid {
+    gap: 6px !important;
+  }
+
+  .mypage-screen .saved-post-grid > button,
+  .mypage-screen .own-post-grid > .own-post-item {
+    border-radius: 10px;
+  }
+}
+
 /* 保存した投稿のサムネイル1枚分のボタン: aspect-ratio: 1 で、正方形にそろえる */
 .mypage-screen .saved-posts > div:not(.posts-header) > button {
   width: 100%;
