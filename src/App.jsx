@@ -1318,100 +1318,6 @@ function SavedPostModal({
               編集
             </button>
           )}
-          {/* コメント一覧。自分のコメントは右（mine）、他の人は左（other） */}
-          {activeAction === "comment" && (
-            <div className="comments-panel">
-              {post.comments.map((item, index) => {
-                const isMine = item.userId
-                  ? item.userId === accountId
-                  : item.name === accountName;
-                return (
-                  <div
-                    className={`chat-row ${isMine ? "mine" : "other"}`}
-                    key={
-                      item.id ||
-                      `${item.userId || item.name}-${item.createdAt || index}`
-                    }
-                  >
-                    <span className="chat-avatar">⚪</span>
-                    <div className="chat-bubble">
-                      <b>{item.name}</b>
-                      <span>{item.text}</span>
-                    </div>
-                    {isMine && item.id && (
-                      <button
-                        className="delete-comment-button"
-                        onClick={() => {
-                          if (window.confirm("このコメントを削除しますか？")) {
-                            onDeleteComment(item.id);
-                          }
-                        }}
-                      >
-                        削除
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              {post.comments.length === 0 && (
-                <p className="no-comments">まだコメントはありません</p>
-              )}
-              <form className="comment-form" onSubmit={addComment}>
-                <input
-                  value={comment}
-                  onChange={(event) => setComment(event.target.value)}
-                  placeholder="コメントを書く"
-                />
-                <button>送信</button>
-              </form>
-            </div>
-          )}
-          {/* 地図 */}
-          {activeAction === "map" && (
-            <div className="inline-place">
-              <b>
-                <ReverseLocationName post={post} />
-              </b>
-              <LocationMap post={post} className="inline-location-map" />
-            </div>
-          )}
-        </div>
-        <img src={post.image} alt={post.location} />
-        {/* 下部の切り替えボタン */}
-        <div className="saved-actions">
-          <button
-            className={activeAction === "comment" ? "active-action" : ""}
-            onClick={() =>
-              setActiveAction((current) =>
-                current === "comment" ? "photo" : "comment",
-              )
-            }
-          >
-            <span className="action-icon">💬</span>
-            <span className="action-label">コメント</span>
-          </button>
-
-          <button
-            className={activeAction === "map" ? "active-action" : ""}
-            onClick={() =>
-              setActiveAction((current) =>
-                current === "map" ? "photo" : "map",
-              )
-            }
-          >
-            <span className="action-icon">📍</span>
-            <span className="action-label">場所確認</span>
-          </button>
-
-          <button
-            className={post.saved ? "active-save-action" : ""}
-            onClick={() => onSave(post.id)}
-            aria-label="保存"
-          >
-            <span className="action-icon">📁</span>
-            <span className="action-label">保存</span>
-          </button>
-
           <button
             className="post-detail-close"
             onClick={onClose}
@@ -1424,6 +1330,7 @@ function SavedPostModal({
           post={post}
           onSave={onSave}
           onComment={onComment}
+          onDeleteComment={onDeleteComment}
           onProfile={() => {}}
           accountName={accountName}
           accountId={accountId}
