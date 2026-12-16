@@ -14,6 +14,7 @@
  *       .post-card      … 投稿1件分のカード
  *         .post-author  … 上部: 投稿者（アイコン・名前）・投稿日・星評価
  *         .post-photo   … 写真（複数枚のときは横スライド）
+ *         .post-place   … 店名・住所
  *         .post-caption … 本文
  *         .post-actions … 💬 コメント / 📍 場所確認 / 📁 保存 の3つのボタン
  *         .post-detail  … 下部: コメント一覧・地図（ボタンで切り替わる）
@@ -23,9 +24,9 @@
  *   2. 投稿一覧とカード
  *   3. カード上部（投稿者・投稿日・星評価）
  *   4. 写真（スライダー）
- *   5. 本文
+ *   5. 店名・住所と本文
  *   6. アクションバー（💬 📍 📁）と、投稿詳細モーダルの下部ボタン
- *   7. コメント欄
+ *   7. コメント欄（削除ボタンを含む）
  *   8. 地図表示
  *   9. PC幅での調整
  */
@@ -282,26 +283,23 @@
   font-size: 12px;
   color: #888;
 }
-/* 星評価: オレンジ系の文字で、折り返さず1行に収める */
 
+/* 星評価: 星の画像アイコンと数値を横に並べる */
 .stars {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-
 .star-icon {
   width: 20px;
   height: 20px;
   object-fit: contain;
 }
-
 .star-value {
   margin-left: 5px;
   font-size: 14px;
   font-weight: 600;
 }
-
 
 /* ───────────────────────────────────────────────────────────
  * 4. 写真（スライダー）
@@ -315,7 +313,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: #ffff;
+  background: #fff;
   overflow: hidden;
 }
 
@@ -374,9 +372,36 @@
 }
 
 /* ───────────────────────────────────────────────────────────
- * 5. 本文
- *    投稿者の下（写真の下）に、投稿のコメント本文を表示する。
+ * 5. 店名・住所と本文
+ *    写真の下に、店名（左）と住所（右）を2列で表示し、
+ *    その下に投稿のコメント本文を表示する。
  * ─────────────────────────────────────────────────────────── */
+
+/* 店名・住所の行: 左右を均等な2列に分ける */
+.post-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 20px;
+  border-bottom: 1px solid #edf2f2;
+}
+.post-shop-name {
+  min-width: 0;
+  color: #4d5d64;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.post-address {
+  min-width: 0;
+  color: #71858b;
+  font-size: 12px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* 本文 */
 .post-caption {
   padding: 10px;
 }
@@ -548,6 +573,22 @@
 .chat-bubble b {
   font-size: 10px;
 }
+/* コメント削除ボタン */
+.delete-comment-button {
+  border: none;
+  background: transparent;
+  color: #999;
+  font-size: 13px;
+  padding: 4px;
+  margin-left: 5px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: 0.2s;
+}
+.delete-comment-button:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
 /* コメントがまだないときのメッセージ */
 .no-comments {
   text-align: center;
@@ -600,44 +641,4 @@
   .post-card {
     border-radius: 18px;
   }
-}
-
-/* コメント削除ボタン */
-.delete-comment-button {
-  border: none;
-  background: transparent;
-  color: #999;
-  font-size: 13px;
-  padding: 4px;
-  margin-left: 5px;
-  cursor: pointer;
-  opacity: 0.6;
-  transition: 0.2s;
-}
-
-.delete-comment-button:hover {
-  opacity: 1;
-  transform: scale(1.1);
-/* 店名・住所行の表示スタイル */
-.post-place {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 8px 20px;
-  border-bottom: 1px solid #edf2f2;
-}
-.post-shop-name {
-  min-width: 0;
-  color: #4d5d64;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.post-address {
-  min-width: 0;
-  color: #71858b;
-  font-size: 12px;
-  text-align: right;
-  overflow-wrap: anywhere;
 }

@@ -49,13 +49,11 @@ function Header({ title, right, onBack }) {
   );
 }
 
-/* 星⭐️表示 */
-
-/* 星による評価表示 */
+/* 星による評価表示（0.5刻み。星の画像5つと数値を並べる） */
 function Stars({ value }) {
   const rating = Math.max(
     0,
-    Math.min(5, Math.round(Number(value ?? 0) * 2) / 2)
+    Math.min(5, Math.round(Number(value ?? 0) * 2) / 2),
   );
 
   const starImages = {
@@ -68,19 +66,11 @@ function Stars({ value }) {
     <span className="stars" aria-label={`評価 ${rating}`}>
       {Array.from({ length: 5 }, (_, i) => {
         const remaining = rating - i;
-
         const type =
-          remaining >= 1 ? "full" :
-          remaining >= 0.5 ? "half" :
-          "empty";
+          remaining >= 1 ? "full" : remaining >= 0.5 ? "half" : "empty";
 
         return (
-          <img
-            key={i}
-            src={starImages[type]}
-            alt=""
-            className="star-icon"
-          />
+          <img key={i} src={starImages[type]} alt="" className="star-icon" />
         );
       })}
 
@@ -92,7 +82,7 @@ function Stars({ value }) {
 /*
  * 写真表示。
  * post.images（配列）があればそれを、なければ post.image（1枚）を使う。
- * 2枚以上のときだけ、左右ボタンとドットを出す。
+ * 2枚以上のときだけ、枚数表示とドットを出す。スマホではスワイプでも切り替えられる。
  */
 function PhotoCarousel({ post }) {
   const photos =
@@ -196,29 +186,25 @@ export function PostCard({
 
   return (
     <article className="post-card" id={`post-${post.id}`}>
+      {/* ── 上部: 投稿者・投稿日・星評価 ── */}
       <div className="post-author">
-        {/* 投稿者 */}
         <button className="author-button" onClick={() => onProfile(post)}>
           <span className="avatar">{post.avatar}</span>
           <b>{post.name}</b>
         </button>
-
-        {/* 投稿日 */}
         <span className="post-date">{dateLabel}</span>
-
-        {/* 星評価 */}
         <Stars value={post.rating} />
       </div>
 
       <hr className="post-divider" />
 
-      {/* 店名・住所 */}
+      {/* ── 店名・住所 ── */}
       <div className="post-place">
         <b className="post-shop-name">{post.location}</b>
         {post.address && <span className="post-address">{post.address}</span>}
       </div>
 
-      {/* 本文 */}
+      {/* ── 本文 ── */}
       {post.comment && (
         <div className="post-caption">
           <p className="photo-comment">{post.comment}</p>
@@ -232,6 +218,7 @@ export function PostCard({
 
       <hr className="post-divider" />
 
+      {/* ── アクションバー: 💬 コメント / 📍 場所 / 📁 保存 ── */}
       <div className="post-actions">
         <button
           className={`post-action-button ${activeAction === "comment" ? "active-action" : ""}`}
@@ -350,11 +337,12 @@ export function PostCard({
  * ─────────────────────────────────────────────────────────── */
 
 /*
- *   posts       … 見える投稿の一覧
- *   onCreate    … 「＋ 投稿」ボタンを押したとき
- *   accountName … 自分の表示名
- *   accountId   … 自分の内部ID（通知の判定に使う）
- *   onOpenFollowing … フォロー一覧を開く
+ *   posts            … 見える投稿の一覧
+ *   onCreate         … 「＋ 投稿」ボタンを押したとき
+ *   accountName      … 自分の表示名
+ *   accountId        … 自分の内部ID（通知の判定に使う）
+ *   onOpenFollowRequests … フォロー申請の画面を開く
+ *   onOpenFollowing  … フォロー一覧を開く
  */
 export default function Home({
   posts,
@@ -378,15 +366,19 @@ export default function Home({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [followRequests, setFollowRequests] = useState([]);
 
+  // ── フォロー申請の既読管理（ユーザーごとに localStorage へ保存） ──
   const readFollowRequestsKey = `moglog_read_follow_requests_${accountId || "guest"}`;
   const [readFollowRequestIds, setReadFollowRequestIds] = useState(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]"));
+      return new Set(
+        JSON.parse(localStorage.getItem(readFollowRequestsKey) || "[]"),
+      );
     } catch {
       return new Set();
     }
   });
 
+  // フォロー申請を10秒ごとに取得する
   useEffect(() => {
     let alive = true;
 
@@ -427,7 +419,7 @@ export default function Home({
     );
   }, [readFollowRequestIds, readFollowRequestsKey]);
 
-  // 既読のコメントIDを、ユーザーごとにlocalStorageへ保存する
+  // ── コメントの既読管理（ユーザーごとに localStorage へ保存） ──
   const readStorageKey = `moglog_read_comments_v3_${accountId || "guest"}`;
   const [readCommentIds, setReadCommentIds] = useState(() => {
     try {
@@ -512,31 +504,32 @@ export default function Home({
   // 3つの条件をすべて満たす投稿だけを残す
   const filtered = posts.filter(
     (post) =>
-      (ratingFilters.length === 0 || ratingFilters.includes(Number(post.rating))) &&
+      (ratingFilters.length === 0 ||
+        ratingFilters.includes(Number(post.rating))) &&
       (peopleFilter === "all" || post.name === peopleFilter) &&
       (locationFilter === "all" || cityByPost[post.id] === locationFilter),
   );
 
-  // 自分の投稿に付いた、他の人のコメントを通知として表示する
+  // 通知: フォロー申請と、自分が関わる投稿に付いた他の人のコメント
   const notifications = useMemo(() => {
     const commentNotifications = posts
-        .filter(
-          (post) =>
-            post.userId === accountId ||
-            post.comments.some((item) => item.userId === accountId),
-        )
-        .flatMap((post) =>
-          post.comments
-            .filter((item) => item.userId !== accountId)
-            .map((item) => ({
-              commentId: item.id,
-              postId: post.id,
-              commenterName: item.name,
-              commentText: item.text,
-              createdAt: item.createdAt,
-              type: "comment",
-            })),
-        );
+      .filter(
+        (post) =>
+          post.userId === accountId ||
+          post.comments.some((item) => item.userId === accountId),
+      )
+      .flatMap((post) =>
+        post.comments
+          .filter((item) => item.userId !== accountId)
+          .map((item) => ({
+            commentId: item.id,
+            postId: post.id,
+            commenterName: item.name,
+            commentText: item.text,
+            createdAt: item.createdAt,
+            type: "comment",
+          })),
+      );
 
     const followNotifications = followRequests.map((request) => ({
       type: "follow",
@@ -546,6 +539,7 @@ export default function Home({
 
     return [...followNotifications, ...commentNotifications];
   }, [posts, accountId, followRequests]);
+
   const unreadNotifications = notifications.filter((notification) =>
     notification.type === "follow"
       ? !readFollowRequestIds.has(notification.requestId)
@@ -564,7 +558,7 @@ export default function Home({
     });
   };
 
-  // 通知を押したら、その投稿までスクロールする
+  // 通知を押したら、絞り込みを解除してその投稿までスクロールする
   const scrollToPost = (postId, commentId) => {
     markCommentAsRead(commentId);
     setRatingFilters([]);
@@ -572,6 +566,7 @@ export default function Home({
     setLocationFilter("all");
     setNotificationsOpen(false);
 
+    // 絞り込み解除で一覧が描き直されるのを待ってからスクロールする
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         document.getElementById(`post-${postId}`)?.scrollIntoView({
@@ -654,11 +649,12 @@ export default function Home({
                           {notification.commenterName}からコメントされました！
                         </span>
                       )}
-                      {notification.type === "comment" && notification.commentText && (
-                        <span className="notification-comment-text">
-                          「{notification.commentText}」
-                        </span>
-                      )}
+                      {notification.type === "comment" &&
+                        notification.commentText && (
+                          <span className="notification-comment-text">
+                            「{notification.commentText}」
+                          </span>
+                        )}
                       {notification.createdAt && (
                         <small className="notification-time">
                           {formatNotificationTime(notification.createdAt)}
@@ -675,7 +671,7 @@ export default function Home({
 
       {/* ── 絞り込み欄: 星評価 / 人 / 市 ── */}
       <div className="filters">
-        {/* 星評価：複数選択可能 */}
+        {/* 星評価: 複数選択できる */}
         <div className="rating-filter">
           {/* 選択状態を表示するボタン */}
           <button
@@ -687,7 +683,7 @@ export default function Home({
             ⭐ 星評価：
             {ratingFilters.length === 0
               ? "すべて"
-              : ratingFilters
+              : [...ratingFilters]
                   .sort((a, b) => b - a)
                   .map((rating) => `${rating}★`)
                   .join("、")}
