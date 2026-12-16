@@ -7,22 +7,52 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      devOptions: { enabled: true },
-      workbox: {
-        // JS が約3.9MBあるため、キャッシュの上限を5MiBに上げる
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-      },
+      injectRegister: 'auto',
+      includeAssets: [
+        'favicon.svg',
+        'moglog-icon.svg',
+        'moglog-icon-192.png',
+        'moglog-icon-512.png',
+        'apple-touch-icon.png',
+      ],
       manifest: {
         name: 'もぐろぐ',
         short_name: 'もぐろぐ',
-        display: 'standalone',
+        description: '食べたお店を記録して共有できるもぐろぐ',
+        lang: 'ja',
         start_url: '/',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait-primary',
+        background_color: '#f7fbfc',
+        theme_color: '#f6a85f',
         icons: [
-          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/moglog-icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/moglog-icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
         ],
+        share_target: {
+          action: '/?source=share',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
+      },
+      workbox: {
+        navigateFallback: '/index.html',
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,jpg,jpeg,woff,woff2}'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+      },
+      devOptions: {
+        enabled: true,
       },
     }),
   ],
