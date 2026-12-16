@@ -46,6 +46,83 @@
   align-items: stretch;
 }
 
+/* モバイル向けの最終レイアウト上書き */
+.mypage-screen {
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  overflow-x: hidden;
+}
+
+.mypage-screen .topbar {
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+@media (max-width: 699px) {
+  .mypage-screen {
+    min-height: calc(100vh - 70px);
+  }
+
+  .mypage-screen .my-profile,
+  .mypage-screen .shortcut-install-card,
+  .mypage-screen .preference-summary,
+  .mypage-screen .social-counts,
+  .mypage-screen .saved-posts,
+  .mypage-screen .own-posts {
+    width: calc(100% - 24px);
+    max-width: none;
+  }
+
+  .mypage-screen .my-profile,
+  .mypage-screen .shortcut-install-card,
+  .mypage-screen .preference-summary,
+  .mypage-screen .social-counts,
+  .mypage-screen .saved-posts,
+  .mypage-screen .own-posts {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+
+  .mypage-screen .saved-posts,
+  .mypage-screen .own-posts {
+    padding: 10px;
+  }
+
+  .mypage-screen .saved-posts > div:not(.posts-header),
+  .mypage-screen .own-posts > div:not(.own-post-header) {
+    gap: 6px;
+  }
+
+  .mypage-screen .own-post-header {
+    gap: 6px;
+  }
+
+  .mypage-screen .friend-search {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+}
+
+@media (max-width: 360px) {
+  .mypage-screen .topbar {
+    grid-template-columns: 58px 1fr 58px;
+    padding-inline: 8px;
+  }
+
+  .mypage-screen .topbar h1 {
+    font-size: 17px;
+  }
+
+  .mypage-screen .header-logout {
+    padding-inline: 5px;
+  }
+
+  .mypage-screen .social-counts button {
+    padding-inline: 2px;
+  }
+}
+
 /* ───────────────────────────────────────────────────────────
  * マイページ全体の幅と主要カードの配置
  * ─────────────────────────────────────────────────────────── */
