@@ -8,6 +8,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       devOptions: { enabled: true },
+      workbox: {
+        // JS が約3.9MBあるため、キャッシュの上限を5MiBに上げる
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+      },
       manifest: {
         name: 'もぐろぐ',
         short_name: 'もぐろぐ',
