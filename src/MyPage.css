@@ -123,6 +123,55 @@
   }
 }
 
+/* モバイル幅の最終的な幅固定（重複していた幅指定を上書き） */
+@media (max-width: 699px) {
+  html,
+  body,
+  #root,
+  .app-shell,
+  .mypage-screen {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .mypage-screen .topbar {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .mypage-screen .my-profile,
+  .mypage-screen .shortcut-install-card,
+  .mypage-screen .preference-summary,
+  .mypage-screen .social-counts,
+  .mypage-screen .saved-posts,
+  .mypage-screen .own-posts {
+    width: calc(100% - 24px) !important;
+    max-width: none !important;
+    margin-left: 12px !important;
+    margin-right: 12px !important;
+  }
+
+  .mypage-screen .saved-posts > div:not(.posts-header),
+  .mypage-screen .own-posts > div:not(.own-post-header) {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .mypage-screen .saved-posts > div:not(.posts-header) > button,
+  .mypage-screen .own-posts .own-post-item,
+  .mypage-screen .own-posts .own-post-image {
+    min-width: 0 !important;
+  }
+
+  .mypage-screen .own-post-header,
+  .mypage-screen .saved-posts .posts-header {
+    width: 100%;
+  }
+}
+
 /* ───────────────────────────────────────────────────────────
  * マイページ全体の幅と主要カードの配置
  * ─────────────────────────────────────────────────────────── */
