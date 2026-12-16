@@ -43,6 +43,38 @@
 .mypage-screen {
   min-height: 100vh;
   background: #f7fbfc;
+  align-items: stretch;
+}
+
+/* ───────────────────────────────────────────────────────────
+ * マイページ全体の幅と主要カードの配置
+ * ─────────────────────────────────────────────────────────── */
+.mypage-screen .my-profile,
+.mypage-screen .shortcut-install-card,
+.mypage-screen .preference-summary,
+.mypage-screen .social-counts,
+.mypage-screen .saved-posts,
+.mypage-screen .own-posts {
+  width: min(520px, calc(100% - 28px));
+  max-width: 520px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.mypage-screen .my-profile {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+/* マイページ上のカード間の表示順を、プロフィール→好み→投稿の自然な順に揃える */
+.mypage-screen .saved-posts {
+  order: 1;
+}
+.mypage-screen .preference-summary {
+  order: 2;
+}
+.mypage-screen .own-posts {
+  order: 3;
 }
 
 /* ───────────────────────────────────────────────────────────
@@ -81,7 +113,7 @@
   background: transparent;
   color: #70838a;
   padding: 0;
-  font-size: px; /* ← 数値がないため無効な指定。文字の大きさは、ブラウザの標準になる */
+  font-size: 12px; /* ← 数値がないため無効な指定。文字の大きさは、ブラウザの標準になる */
 }
 
 /* ユーザーIDの横の📝アイコン */
@@ -358,13 +390,6 @@
   object-fit: cover;
 }
 
-/* 「保存した投稿」を「自分の投稿」より上に表示する（order が小さいほど上） */
-.mypage-screen .saved-posts {
-  order: 1;
-}
-.mypage-screen .own-posts {
-  order: 2;
-}
 /* order を効かせるため、マイページ全体を縦並びのレイアウト（flex）にする */
 .mypage-screen {
   display: flex;
@@ -933,4 +958,30 @@
   max-height: 350px;
   object-fit: contain;
   border-radius: 12px;
+}
+
+/* スマホ時の削除モードレイアウト調整 */
+@media (max-width: 360px) {
+  .mypage-screen .own-post-header {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .mypage-screen .own-post-title {
+    min-width: 0;
+  }
+
+  .mypage-screen .own-post-title h3 {
+    line-height: 1.25;
+  }
+
+  .mypage-screen .own-delete-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mypage-screen .own-delete-actions .delete-selected-button,
+  .mypage-screen .own-delete-actions .delete-mode-button {
+    min-height: 28px;
+  }
 }
