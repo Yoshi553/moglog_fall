@@ -60,6 +60,7 @@ import {
   addCommentRemote,
   deleteCommentRemote,
   deletePostRemote,
+  fetchUserCode,
 } from "./api";
 
 /* ───────────────────────────────────────────────────────────
@@ -1168,7 +1169,6 @@ function CreatePost({
 /*
  * 投稿者のプロフィール詳細（ホームで投稿者の名前を押すと開く）
  *   post … 押された投稿。post.profile に、投稿者の好みが入っている
- * ユーザーID（MG-xxxx）は他人に見せないので、表示しない。
  */
 function ProfileModal({ post, posts, onClose, onOpenPost }) {
   // プロフィールがない場合の仮の表示内容
@@ -1194,6 +1194,7 @@ function ProfileModal({ post, posts, onClose, onOpenPost }) {
         </button>
         <span className="large-avatar">{post.avatar}</span>
         <h2>{post.name}</h2>
+        {post.userCode && <small className="profile-user-code">{post.userCode}</small>}
         <h3>好きな食べ物</h3>
         <p>{profile.favoriteFoods || "未設定"}</p>
         {/* 辛さ・甘さ・濃さを横3列で表示（CSSの .profile-preference-grid） */}
@@ -1622,16 +1623,20 @@ function App() {
 
   // 投稿者のプロフィールモーダルを開く
   // 投稿にプロフィールが入っていればそれを使い、なければ（自分の投稿のときだけ）自分のプロフィールを使う
-  const openProfile = (post) =>
-    setModalPost(
-      post.profile
-        ? post
-        : {
+  const openProfile = async (post) => {
+    const profilePost = post.profile
+      ? post
+      : {
           userId: post.userId,
           name: post.userName,
           avatar: (post.userName || "も")[0],
-        },
-    );
+        };
+    const userCode =
+      profilePost.userCode ||
+      (profilePost.userId ? await fetchUserCode(profilePost.userId) : undefined);
+
+    setModalPost({ ...profilePost, userCode });
+  };
 
   // フォロー欄から選んだ相手のプロフィールを開く
   const openSocialProfile = async (person) => {
@@ -1654,6 +1659,7 @@ function App() {
     // プロフィールモーダルに表示する情報を設定する
     setModalPost({
       userId: person.id,
+      userCode: person.userCode,
       name: data.display_name || person.name,
       avatar: (data.display_name || person.name || "も")[0],
       profile: {

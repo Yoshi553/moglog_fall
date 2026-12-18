@@ -837,6 +837,14 @@ button {
 .map-modal h2 {
   margin: 6px 0 2px;
 }
+.profile-modal h2 {
+  color: #000;
+}
+.profile-user-code {
+  display: block;
+  color: #8e9ba0;
+  font-size: 11px;
+}
 /* 「好きな食べ物」の見出しと、その下の内容（灰色の枠） */
 .profile-modal h3 {
   text-align: left;
