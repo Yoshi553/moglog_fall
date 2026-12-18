@@ -473,13 +473,18 @@ export function SocialListModal({ type, onClose, onOpenProfile }) {
                   </span>
 
                   {/* ユーザー名をクリックするとプロフィールを開く。 */}
-                  <button
-                    type="button"
-                    className="social-name-button"
-                    onClick={() => onOpenProfile(person)}
-                  >
-                    {person.name}
-                  </button>
+                  <div className="social-item-user">
+                    <button
+                      type="button"
+                      className="social-name-button"
+                      onClick={() => onOpenProfile(person)}
+                    >
+                      {person.name}
+                    </button>
+                    {person.userCode && (
+                      <span className="social-user-code">{person.userCode}</span>
+                    )}
+                  </div>
 
                   {type === "follow" ? (
                     // 自分がフォローしているユーザーの場合。

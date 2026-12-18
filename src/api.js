@@ -396,9 +396,50 @@ export async function addCommentRemote(postId, text) {
   };
 }
 
+export async function fetchUserCode(userId) {
+  const { data, error } = await supabase
+    .from("user_codes")
+    .select("code")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("profile user code load error:", error.message);
+    return undefined;
+  }
+
+  return data?.code;
+}
+
 /* ───────────────────────────────────────────────────────────
  * 4. フォロー関係
  * ─────────────────────────────────────────────────────────── */
+
+async function addUserCodes(users) {
+  if (users.length === 0) return users;
+
+  const userIds = [...new Set(users.map((user) => user.id))];
+  const { data, error } = await supabase
+    .from("user_codes")
+    .select("user_id, code")
+    .in("user_id", userIds);
+
+  if (error) {
+    console.error("social user code load error:", error.message);
+    return users;
+  }
+
+  const codesByUserId = new Map(data.map(({ user_id, code }) => [user_id, code]));
+
+  if (codesByUserId.size !== userIds.length) {
+    console.error("social user codes are missing for one or more users");
+  }
+
+  return users.map((user) => ({
+    ...user,
+    userCode: codesByUserId.get(user.id),
+  }));
+}
 
 export async function fetchFollowing() {
   const me = await getMe();
@@ -412,10 +453,10 @@ export async function fetchFollowing() {
 
   if (error) throw error;
 
-  return data.map((r) => ({
+  return addUserCodes(data.map((r) => ({
     id: r.followee.id,
     name: r.followee.display_name,
-  }));
+  })));
 }
 
 // 自分が送信したフォロー申請の一覧（まだ承認されていないもの）
@@ -443,10 +484,10 @@ export async function fetchFollowers() {
 
   if (error) throw error;
 
-  return data.map((r) => ({
+  return addUserCodes(data.map((r) => ({
     id: r.follower.id,
     name: r.follower.display_name,
-  }));
+  })));
 }
 
 export async function fetchRequests() {
